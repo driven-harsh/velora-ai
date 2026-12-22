@@ -1,0 +1,131 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#171717">
+    <title>VELORA AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">V</div>
+            <span>VELORA <b>AI</b></span>
+        </div>
+
+        <div class="sidebar-menu">
+
+            <button class="new-chat" id="new-chat">
+                <span>＋</span> New Chat
+            </button>
+
+            <div class="menu-heading">WORKSPACE</div>
+
+            <div class="menu-item active">
+                <span>✧</span> Chat
+            </div>
+
+            <div class="menu-heading">RECENT CHATS</div>
+
+            <div class="recent-chat" id="recent-chats">
+                <div class="history-empty">No conversations yet</div>
+            </div>
+
+        </div>
+
+        <div class="sidebar-bottom">
+
+            <button class="menu-item settings-menu" id="settings-button">
+                <span>⚙</span> Settings
+            </button>
+
+            <div class="profile">
+                <div class="profile-avatar">H</div>
+                <div>
+                    <strong>My Workspace</strong>
+                    <small>Personal Account</small>
+                </div>
+            </div>
+
+        </div>
+
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="page-title">AI Assistant</div>
+
+            <div class="topbar-right">
+                <span class="online-status">
+                    <span class="status-dot"></span>
+                    Online
+                </span>
+
+                <div class="top-avatar">H</div>
+            </div>
+        </header>
+
+        <section class="chat-area">
+
+            <div class="welcome-section">
+                <div class="welcome-icon">✦</div>
+
+                <p class="welcome-label">
+                    YOUR INTELLIGENT COMPANION
+                </p>
+
+                <h1>
+                    Hello, <span>Welcome back.</span>
+                </h1>
+
+                <p class="welcome-description">
+                    I'm VELORA, your personal AI assistant.
+                    What would you like to explore today?
+                </p>
+            </div>
+
+            <div id="chat-messages"></div>
+
+            <div class="input-section">
+
+                <div class="input-box">
+
+                    <input
+                        type="text"
+                        id="chat-input"
+                        placeholder="Ask VELORA anything..."
+                        autocomplete="off"
+                    >
+
+                    <button
+                        type="button"
+                        class="send-button"
+                        id="send-button"
+                    >↑</button>
+
+                </div>
+
+                <p class="input-note">
+                    VELORA AI can make mistakes. Verify important information.
+                </p>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>

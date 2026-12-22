@@ -1,0 +1,880 @@
+
+const input = document.querySelector("#chat-input");
+const sendBtn = document.querySelector("#send-button");
+const chatBox = document.querySelector("#chat-messages");
+const welcome = document.querySelector(".welcome-section");
+const recentContainer = document.querySelector("#recent-chats");
+
+const CHAT_KEY = "velora-conversations";
+const ACTIVE_KEY = "velora-active-chat";
+const SETTINGS_KEY = "velora-settings";
+
+const defaultSettings = {
+    theme: "dark",
+    language: "Auto",
+    fontSize: "15",
+    responseStyle: "Balanced",
+    saveHistory: true,
+    enterToSend: true
+};
+
+let settings = { ...defaultSettings };
+let conversations = [];
+let activeChatId = null;
+let isSending = false;
+let activeController = null;
+
+function createId() {
+    return Date.now().toString(36) +
+        Math.random().toString(36).slice(2, 8);
+}
+
+/* ==========================================
+   STORAGE
+========================================== */
+
+function loadData() {
+    try {
+        settings = {
+            ...defaultSettings,
+            ...JSON.parse(
+                localStorage.getItem(SETTINGS_KEY) || "{}"
+            )
+        };
+
+        conversations = JSON.parse(
+            localStorage.getItem(CHAT_KEY) || "[]"
+        );
+
+        if (!Array.isArray(conversations)) {
+            conversations = [];
+        }
+
+        if (!conversations.length) {
+            const oldHistory = JSON.parse(
+                localStorage.getItem("velora-chat") || "[]"
+            );
+
+            if (Array.isArray(oldHistory) && oldHistory.length) {
+                conversations.push({
+                    id: createId(),
+                    title: "Previous conversation",
+                    messages: oldHistory,
+                    updatedAt: Date.now()
+                });
+            }
+        }
+
+        activeChatId = localStorage.getItem(ACTIVE_KEY);
+
+        if (!conversations.some(c => c.id === activeChatId)) {
+            activeChatId = null;
+        }
+
+    } catch (error) {
+        console.error("Storage error:", error);
+        conversations = [];
+        settings = { ...defaultSettings };
+    }
+}
+
+function saveData() {
+    if (settings.saveHistory) {
+        localStorage.setItem(
+            CHAT_KEY,
+            JSON.stringify(conversations)
+        );
+
+        localStorage.setItem(
+            ACTIVE_KEY,
+            activeChatId || ""
+        );
+    } else {
+        localStorage.removeItem(CHAT_KEY);
+        localStorage.removeItem(ACTIVE_KEY);
+    }
+
+    localStorage.removeItem("velora-chat");
+}
+
+function saveSettings() {
+    localStorage.setItem(
+        SETTINGS_KEY,
+        JSON.stringify(settings)
+    );
+}
+
+function getActiveChat() {
+    return conversations.find(c => c.id === activeChatId);
+}
+
+/* ==========================================
+   FAST LOCAL CHAT TITLES
+========================================== */
+
+function generateChatTitle(conversation, question) {
+    if (!conversation || conversation.title !== "New chat") {
+        return;
+    }
+
+    let title = question
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const words = title.split(" ");
+
+    if (words.length > 6) {
+        title = words.slice(0, 6).join(" ") + "...";
+    }
+
+    conversation.title = title.slice(0, 60) || "New chat";
+
+    saveData();
+    renderRecentChats();
+}
+
+/* ==========================================
+   CONVERSATIONS
+========================================== */
+
+function createConversation() {
+    if (isSending) return;
+
+    const conversation = {
+        id: createId(),
+        title: "New chat",
+        messages: [],
+        updatedAt: Date.now()
+    };
+
+    conversations.unshift(conversation);
+    activeChatId = conversation.id;
+
+    saveData();
+    renderConversation();
+    renderRecentChats();
+
+    input.focus();
+}
+
+function switchConversation(id) {
+    if (isSending) return;
+
+    if (!conversations.some(c => c.id === id)) return;
+
+    activeChatId = id;
+
+    saveData();
+    renderConversation();
+    renderRecentChats();
+}
+
+function renameConversation(id) {
+    const conversation = conversations.find(c => c.id === id);
+
+    if (!conversation) return;
+
+    const name = prompt(
+        "Enter new chat name:",
+        conversation.title
+    );
+
+    if (name === null) return;
+
+    if (!name.trim()) {
+        alert("Chat name cannot be empty.");
+        return;
+    }
+
+    conversation.title = name.trim().slice(0, 60);
+
+    saveData();
+    renderRecentChats();
+}
+
+function deleteConversation(id) {
+    const conversation = conversations.find(c => c.id === id);
+
+    if (!conversation) return;
+
+    if (!confirm(`Delete "${conversation.title}"?`)) return;
+
+    conversations = conversations.filter(c => c.id !== id);
+
+    if (activeChatId === id) {
+        activeChatId = null;
+    }
+
+    saveData();
+    renderConversation();
+    renderRecentChats();
+}
+
+/* ==========================================
+   HISTORY SIDEBAR
+========================================== */
+
+function renderRecentChats() {
+    recentContainer.innerHTML = "";
+
+    const sorted = [...conversations].sort(
+        (a, b) => b.updatedAt - a.updatedAt
+    );
+
+    if (!sorted.length) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = "No conversations yet";
+
+        recentContainer.appendChild(empty);
+        return;
+    }
+
+    sorted.forEach(conversation => {
+        const item = document.createElement("div");
+
+        item.className = "history-item";
+
+        if (conversation.id === activeChatId) {
+            item.classList.add("selected");
+        }
+
+        const title = document.createElement("button");
+
+        title.className = "history-title";
+        title.textContent = conversation.title;
+        title.title = conversation.title;
+
+        title.addEventListener("click", () => {
+            switchConversation(conversation.id);
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "history-actions";
+
+        const rename = document.createElement("button");
+
+        rename.textContent = "✎";
+        rename.title = "Rename";
+
+        rename.addEventListener("click", event => {
+            event.stopPropagation();
+            renameConversation(conversation.id);
+        });
+
+        const remove = document.createElement("button");
+
+        remove.textContent = "×";
+        remove.title = "Delete";
+
+        remove.addEventListener("click", event => {
+            event.stopPropagation();
+            deleteConversation(conversation.id);
+        });
+
+        actions.append(rename, remove);
+        item.append(title, actions);
+
+        recentContainer.appendChild(item);
+    });
+}
+
+/* ==========================================
+   MESSAGES
+========================================== */
+
+function renderMessage(text, type) {
+    welcome.style.display = "none";
+
+    const message = document.createElement("div");
+
+    message.className =
+        type === "user" ? "user-message" : "ai-message";
+
+    message.textContent = text;
+    message.style.fontSize = settings.fontSize + "px";
+
+    chatBox.appendChild(message);
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    return message;
+}
+
+function renderSources(sources, message) {
+    if (!Array.isArray(sources) || !sources.length) return;
+
+    const container = document.createElement("div");
+
+    container.className = "ai-message sources-message";
+
+    const heading = document.createElement("strong");
+
+    heading.textContent = "Sources:";
+    container.appendChild(heading);
+
+    sources.forEach(source => {
+        try {
+            const url = new URL(source.url);
+
+            if (!["http:", "https:"].includes(url.protocol)) {
+                return;
+            }
+
+            const link = document.createElement("a");
+
+            link.href = url.href;
+            link.textContent = source.title || url.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+
+            container.appendChild(link);
+
+        } catch {
+            // Ignore invalid URLs.
+        }
+    });
+
+    if (container.querySelector("a")) {
+        message.after(container);
+    }
+}
+
+function renderConversation() {
+    chatBox.innerHTML = "";
+
+    const conversation = getActiveChat();
+
+    if (!conversation || !conversation.messages.length) {
+        welcome.style.display = "";
+        return;
+    }
+
+    welcome.style.display = "none";
+
+    conversation.messages.forEach(message => {
+        renderMessage(message.text, "user");
+
+        const aiMessage = renderMessage(message.reply, "ai");
+
+        renderSources(message.sources || [], aiMessage);
+    });
+}
+
+/* ==========================================
+   THINKING ANIMATION
+========================================== */
+
+function showThinkingAnimation() {
+    const loading = document.createElement("div");
+
+    loading.className = "ai-message typing-bubble";
+
+    loading.innerHTML = `
+        <div class="thinking-heading">
+            <div class="thinking-orb">✦</div>
+            <span>VELORA AI</span>
+        </div>
+
+        <div class="typing-animation">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+
+        <div class="thinking-text">
+            VELORA is thinking...
+        </div>
+    `;
+
+    chatBox.appendChild(loading);
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    return loading;
+}
+
+/* ==========================================
+   CALCULATOR
+========================================== */
+
+function calculate(expression) {
+    let exp = expression.toLowerCase()
+        .replace(/,/g, "")
+        .replace(/×/g, "*")
+        .replace(/÷/g, "/")
+        .replace(/plus/g, "+")
+        .replace(/minus/g, "-")
+        .replace(/multiplied by/g, "*")
+        .replace(/times/g, "*")
+        .replace(/divided by/g, "/");
+
+    const percent = exp.match(
+        /(\d+(?:\.\d+)?)%\s*of\s*(\d+(?:\.\d+)?)/
+    );
+
+    if (percent) {
+        return Number(percent[1]) / 100 * Number(percent[2]);
+    }
+
+    const root = exp.match(
+        /sqrt\(\s*(\d+(?:\.\d+)?)\s*\)/
+    );
+
+    if (root) {
+        return Math.sqrt(Number(root[1]));
+    }
+
+    if (!/^[0-9+\-*/().\s%^]+$/.test(exp)) {
+        return null;
+    }
+
+    exp = exp.replace(/\^/g, "**");
+
+    try {
+        const result = Function(
+            '"use strict"; return (' + exp + ')'
+        )();
+
+        return Number.isFinite(result) ? result : null;
+
+    } catch {
+        return null;
+    }
+}
+
+/* ==========================================
+   SEND MESSAGE
+========================================== */
+
+async function sendMessage() {
+    if (isSending) {
+        if (activeController) activeController.abort();
+        return;
+    }
+
+    const text = input.value.trim();
+    if (!text) return;
+
+    if (!getActiveChat()) createConversation();
+    const conversation = getActiveChat();
+    if (!conversation) return;
+
+    const isFirstMessage = conversation.messages.length === 0;
+    isSending = true;
+    activeController = new AbortController();
+
+    sendBtn.disabled = false;
+    sendBtn.textContent = "■";
+    sendBtn.title = "Stop generating";
+
+    renderMessage(text, "user");
+    input.value = "";
+
+    if (isFirstMessage) generateChatTitle(conversation, text);
+
+    const mathAnswer = calculate(text);
+    if (mathAnswer !== null) {
+        const reply = "Answer: " + mathAnswer;
+        renderMessage(reply, "ai");
+        conversation.messages.push({ text, reply, sources: [] });
+        conversation.updatedAt = Date.now();
+        saveData();
+        renderRecentChats();
+        finishSending();
+        return;
+    }
+
+    const loading = showThinkingAnimation();
+    let aiMessage = null;
+    let fullReply = "";
+    let sources = [];
+
+    try {
+        const response = await fetch("http://127.0.0.1:5000/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                message: text,
+                history: conversation.messages.slice(-6),
+                language: settings.language,
+                responseStyle: settings.responseStyle
+            }),
+            signal: activeController.signal
+        });
+
+        if (!response.ok) {
+            let errorMessage = "Server error";
+            try {
+                const errorData = await response.json();
+                errorMessage = errorData.reply || errorMessage;
+            } catch {}
+            throw new Error(errorMessage);
+        }
+
+        if (!response.body) throw new Error("Streaming is not supported by this browser.");
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+
+            for (const line of lines) {
+                if (!line.trim()) continue;
+                const event = JSON.parse(line);
+
+                if (event.type === "chunk" && event.content) {
+                    if (!aiMessage) {
+                        loading.remove();
+                        aiMessage = renderMessage("", "ai");
+                    }
+                    fullReply += event.content;
+                    aiMessage.textContent = fullReply;
+                    aiMessage.style.fontSize = settings.fontSize + "px";
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                } else if (event.type === "done") {
+                    sources = event.sources || [];
+                } else if (event.type === "error") {
+                    throw new Error(event.message || "Generation failed.");
+                }
+            }
+        }
+
+        if (buffer.trim()) {
+            const event = JSON.parse(buffer);
+            if (event.type === "chunk" && event.content) {
+                if (!aiMessage) {
+                    loading.remove();
+                    aiMessage = renderMessage("", "ai");
+                }
+                fullReply += event.content;
+                aiMessage.textContent = fullReply;
+            } else if (event.type === "done") {
+                sources = event.sources || [];
+            } else if (event.type === "error") {
+                throw new Error(event.message || "Generation failed.");
+            }
+        }
+
+        loading.remove();
+        if (!aiMessage) aiMessage = renderMessage(fullReply || "No response received.", "ai");
+        renderSources(sources, aiMessage);
+
+        conversation.messages.push({
+            text,
+            reply: fullReply || "No response received.",
+            sources
+        });
+        conversation.messages = conversation.messages.slice(-100);
+        conversation.updatedAt = Date.now();
+        saveData();
+        renderRecentChats();
+
+    } catch (error) {
+        loading.remove();
+
+        if (error.name === "AbortError") {
+            if (fullReply) {
+                if (!aiMessage) aiMessage = renderMessage(fullReply, "ai");
+                aiMessage.textContent = fullReply + "\n\n[Generation stopped]";
+                conversation.messages.push({ text, reply: fullReply, sources: [] });
+                conversation.updatedAt = Date.now();
+                saveData();
+                renderRecentChats();
+            } else {
+                renderMessage("Generation stopped.", "ai");
+            }
+        } else {
+            renderMessage(error.message || "VELORA AI could not connect. Check Ollama and Flask.", "ai");
+            console.error("VELORA Error:", error);
+        }
+    } finally {
+        finishSending();
+    }
+}
+
+function finishSending() {
+    isSending = false;
+    activeController = null;
+    sendBtn.disabled = false;
+    sendBtn.textContent = "↑";
+    sendBtn.title = "Send message";
+    input.focus();
+    chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+/* ==========================================
+   SETTINGS
+========================================== */
+
+function applySettings() {
+    document.body.classList.toggle(
+        "light-theme",
+        settings.theme === "light"
+    );
+
+    document.documentElement.style.setProperty(
+        "--chat-font-size",
+        settings.fontSize + "px"
+    );
+
+    saveSettings();
+}
+
+function createSettingsPanel() {
+    if (document.querySelector("#velora-settings-overlay")) {
+        return;
+    }
+
+    const overlay = document.createElement("div");
+
+    overlay.id = "velora-settings-overlay";
+
+    overlay.innerHTML = `
+        <div class="velora-settings-panel">
+
+            <div class="settings-header">
+                <div>
+                    <h2>Settings</h2>
+                    <p>Personalize your VELORA experience</p>
+                </div>
+
+                <button id="close-settings">×</button>
+            </div>
+
+            <div class="settings-content">
+
+                <section class="settings-group">
+                    <h3>Appearance</h3>
+
+                    <label for="setting-theme">Theme</label>
+
+                    <select id="setting-theme">
+                        <option value="dark">Dark</option>
+                        <option value="light">Light</option>
+                    </select>
+                </section>
+
+                <section class="settings-group">
+                    <h3>Personalization</h3>
+
+                    <label for="setting-language">
+                        Response language
+                    </label>
+
+                    <select id="setting-language">
+                        <option value="Auto">Auto</option>
+                        <option value="English">English</option>
+                        <option value="Hindi">Hindi</option>
+                        <option value="Hinglish">Hinglish</option>
+                    </select>
+
+                    <label for="setting-font">Font size</label>
+
+                    <select id="setting-font">
+                        <option value="13">Small</option>
+                        <option value="15">Medium</option>
+                        <option value="17">Large</option>
+                        <option value="19">Extra large</option>
+                    </select>
+
+                    <label for="setting-style">Response style</label>
+
+                    <select id="setting-style">
+                        <option>Balanced</option>
+                        <option>Concise</option>
+                        <option>Detailed</option>
+                    </select>
+                </section>
+
+                <section class="settings-group">
+                    <h3>Chat preferences</h3>
+
+                    <label class="setting-toggle">
+                        <span>
+                            Save chat history
+                            <small>Keep conversations in this browser</small>
+                        </span>
+
+                        <input type="checkbox" id="setting-history">
+                    </label>
+
+                    <label class="setting-toggle">
+                        <span>
+                            Enter to send
+                            <small>Press Enter to send a message</small>
+                        </span>
+
+                        <input type="checkbox" id="setting-enter">
+                    </label>
+
+                    <button id="clear-conversations" class="danger-button">
+                        Clear all conversations
+                    </button>
+                </section>
+
+                <section class="settings-group about-section">
+                    <h3>About VELORA AI</h3>
+                    <p>Version 1.0</p>
+                    <p>Powered by local AI technology</p>
+                </section>
+
+            </div>
+
+            <div class="settings-actions">
+                <button id="reset-settings">Reset defaults</button>
+
+                <button id="save-settings" class="save-settings-btn">
+                    Save changes
+                </button>
+            </div>
+
+        </div>
+    `;
+
+    document.body.appendChild(overlay);
+
+    document.querySelector("#close-settings")
+        .addEventListener("click", closeSettings);
+
+    document.querySelector("#save-settings")
+        .addEventListener("click", saveSettingsFromPanel);
+
+    document.querySelector("#reset-settings")
+        .addEventListener("click", resetSettings);
+
+    document.querySelector("#clear-conversations")
+        .addEventListener("click", clearAllConversations);
+
+    overlay.addEventListener("click", event => {
+        if (event.target === overlay) {
+            closeSettings();
+        }
+    });
+}
+
+function openSettings() {
+    createSettingsPanel();
+
+    document.querySelector("#setting-theme").value = settings.theme;
+    document.querySelector("#setting-language").value = settings.language;
+    document.querySelector("#setting-font").value = settings.fontSize;
+    document.querySelector("#setting-style").value = settings.responseStyle;
+
+    document.querySelector("#setting-history").checked =
+        settings.saveHistory;
+
+    document.querySelector("#setting-enter").checked =
+        settings.enterToSend;
+
+    document.querySelector("#velora-settings-overlay")
+        .classList.add("open");
+}
+
+function closeSettings() {
+    document.querySelector("#velora-settings-overlay")
+        ?.classList.remove("open");
+}
+
+function saveSettingsFromPanel() {
+    settings.theme =
+        document.querySelector("#setting-theme").value;
+
+    settings.language =
+        document.querySelector("#setting-language").value;
+
+    settings.fontSize =
+        document.querySelector("#setting-font").value;
+
+    settings.responseStyle =
+        document.querySelector("#setting-style").value;
+
+    settings.saveHistory =
+        document.querySelector("#setting-history").checked;
+
+    settings.enterToSend =
+        document.querySelector("#setting-enter").checked;
+
+    applySettings();
+    saveData();
+
+    renderConversation();
+    renderRecentChats();
+
+    closeSettings();
+}
+
+function resetSettings() {
+    settings = { ...defaultSettings };
+
+    applySettings();
+    saveData();
+    openSettings();
+}
+
+function clearAllConversations() {
+    if (!confirm("Delete all saved conversations?")) {
+        return;
+    }
+
+    conversations = [];
+    activeChatId = null;
+
+    saveData();
+    renderConversation();
+    renderRecentChats();
+
+    closeSettings();
+}
+
+/* ==========================================
+   EVENTS
+========================================== */
+
+sendBtn.addEventListener("click", sendMessage);
+
+input.addEventListener("keydown", event => {
+    if (
+        event.key === "Enter" &&
+        !event.shiftKey &&
+        settings.enterToSend &&
+        !isSending
+    ) {
+        event.preventDefault();
+        sendMessage();
+    }
+});
+
+document.querySelector("#new-chat")
+    .addEventListener("click", createConversation);
+
+document.querySelector("#settings-button")
+    ?.addEventListener("click", openSettings);
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+        closeSettings();
+    }
+});
+
+/* ==========================================
+   INITIALIZATION
+========================================== */
+
+loadData();
+
+if (!settings.saveHistory) {
+    conversations = [];
+    activeChatId = null;
+}
+
+applySettings();
+renderConversation();
+renderRecentChats();
+saveData();
