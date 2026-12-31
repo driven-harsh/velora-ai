@@ -5,6 +5,8 @@ const chatBox = document.querySelector("#chat-messages");
 const welcome = document.querySelector(".welcome-section");
 const recentContainer = document.querySelector("#recent-chats");
 
+const API_URL = "https://velora-ai-backend-7nj7.onrender.com/chat";
+
 const CHAT_KEY = "velora-conversations";
 const ACTIVE_KEY = "velora-active-chat";
 const SETTINGS_KEY = "velora-settings";
@@ -29,17 +31,13 @@ function createId() {
         Math.random().toString(36).slice(2, 8);
 }
 
-/* ==========================================
-   STORAGE
-========================================== */
+/* STORAGE */
 
 function loadData() {
     try {
         settings = {
             ...defaultSettings,
-            ...JSON.parse(
-                localStorage.getItem(SETTINGS_KEY) || "{}"
-            )
+            ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")
         };
 
         conversations = JSON.parse(
@@ -108,9 +106,7 @@ function getActiveChat() {
     return conversations.find(c => c.id === activeChatId);
 }
 
-/* ==========================================
-   FAST LOCAL CHAT TITLES
-========================================== */
+/* CHAT TITLES */
 
 function generateChatTitle(conversation, question) {
     if (!conversation || conversation.title !== "New chat") {
@@ -134,9 +130,7 @@ function generateChatTitle(conversation, question) {
     renderRecentChats();
 }
 
-/* ==========================================
-   CONVERSATIONS
-========================================== */
+/* CONVERSATIONS */
 
 function createConversation() {
     if (isSending) return;
@@ -160,7 +154,6 @@ function createConversation() {
 
 function switchConversation(id) {
     if (isSending) return;
-
     if (!conversations.some(c => c.id === id)) return;
 
     activeChatId = id;
@@ -172,7 +165,6 @@ function switchConversation(id) {
 
 function renameConversation(id) {
     const conversation = conversations.find(c => c.id === id);
-
     if (!conversation) return;
 
     const name = prompt(
@@ -195,7 +187,6 @@ function renameConversation(id) {
 
 function deleteConversation(id) {
     const conversation = conversations.find(c => c.id === id);
-
     if (!conversation) return;
 
     if (!confirm(`Delete "${conversation.title}"?`)) return;
@@ -211,9 +202,7 @@ function deleteConversation(id) {
     renderRecentChats();
 }
 
-/* ==========================================
-   HISTORY SIDEBAR
-========================================== */
+/* HISTORY SIDEBAR */
 
 function renderRecentChats() {
     recentContainer.innerHTML = "";
@@ -233,7 +222,6 @@ function renderRecentChats() {
 
     sorted.forEach(conversation => {
         const item = document.createElement("div");
-
         item.className = "history-item";
 
         if (conversation.id === activeChatId) {
@@ -241,7 +229,6 @@ function renderRecentChats() {
         }
 
         const title = document.createElement("button");
-
         title.className = "history-title";
         title.textContent = conversation.title;
         title.title = conversation.title;
@@ -254,7 +241,6 @@ function renderRecentChats() {
         actions.className = "history-actions";
 
         const rename = document.createElement("button");
-
         rename.textContent = "✎";
         rename.title = "Rename";
 
@@ -264,7 +250,6 @@ function renderRecentChats() {
         });
 
         const remove = document.createElement("button");
-
         remove.textContent = "×";
         remove.title = "Delete";
 
@@ -280,9 +265,7 @@ function renderRecentChats() {
     });
 }
 
-/* ==========================================
-   MESSAGES
-========================================== */
+/* MESSAGES */
 
 function renderMessage(text, type) {
     welcome.style.display = "none";
@@ -305,11 +288,9 @@ function renderSources(sources, message) {
     if (!Array.isArray(sources) || !sources.length) return;
 
     const container = document.createElement("div");
-
     container.className = "ai-message sources-message";
 
     const heading = document.createElement("strong");
-
     heading.textContent = "Sources:";
     container.appendChild(heading);
 
@@ -322,7 +303,6 @@ function renderSources(sources, message) {
             }
 
             const link = document.createElement("a");
-
             link.href = url.href;
             link.textContent = source.title || url.href;
             link.target = "_blank";
@@ -361,13 +341,10 @@ function renderConversation() {
     });
 }
 
-/* ==========================================
-   THINKING ANIMATION
-========================================== */
+/* THINKING ANIMATION */
 
 function showThinkingAnimation() {
     const loading = document.createElement("div");
-
     loading.className = "ai-message typing-bubble";
 
     loading.innerHTML = `
@@ -393,9 +370,7 @@ function showThinkingAnimation() {
     return loading;
 }
 
-/* ==========================================
-   CALCULATOR
-========================================== */
+/* CALCULATOR */
 
 function calculate(expression) {
     let exp = expression.toLowerCase()
@@ -442,9 +417,7 @@ function calculate(expression) {
     }
 }
 
-/* ==========================================
-   SEND MESSAGE
-========================================== */
+/* SEND MESSAGE */
 
 async function sendMessage() {
     if (isSending) {
@@ -456,10 +429,12 @@ async function sendMessage() {
     if (!text) return;
 
     if (!getActiveChat()) createConversation();
+
     const conversation = getActiveChat();
     if (!conversation) return;
 
     const isFirstMessage = conversation.messages.length === 0;
+
     isSending = true;
     activeController = new AbortController();
 
@@ -470,14 +445,25 @@ async function sendMessage() {
     renderMessage(text, "user");
     input.value = "";
 
-    if (isFirstMessage) generateChatTitle(conversation, text);
+    if (isFirstMessage) {
+        generateChatTitle(conversation, text);
+    }
 
     const mathAnswer = calculate(text);
+
     if (mathAnswer !== null) {
         const reply = "Answer: " + mathAnswer;
+
         renderMessage(reply, "ai");
-        conversation.messages.push({ text, reply, sources: [] });
+
+        conversation.messages.push({
+            text,
+            reply,
+            sources: []
+        });
+
         conversation.updatedAt = Date.now();
+
         saveData();
         renderRecentChats();
         finishSending();
@@ -485,14 +471,17 @@ async function sendMessage() {
     }
 
     const loading = showThinkingAnimation();
+
     let aiMessage = null;
     let fullReply = "";
     let sources = [];
 
     try {
-        const response = await fetch("http://127.0.0.1:5000/chat", {
+        const response = await fetch(API_URL, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+                "Content-Type": "application/json"
+            },
             body: JSON.stringify({
                 message: text,
                 history: conversation.messages.slice(-6),
@@ -504,14 +493,23 @@ async function sendMessage() {
 
         if (!response.ok) {
             let errorMessage = "Server error";
+
             try {
                 const errorData = await response.json();
-                errorMessage = errorData.reply || errorMessage;
+                errorMessage =
+                    errorData.error ||
+                    errorData.reply ||
+                    errorMessage;
             } catch {}
+
             throw new Error(errorMessage);
         }
 
-        if (!response.body) throw new Error("Streaming is not supported by this browser.");
+        if (!response.body) {
+            throw new Error(
+                "Streaming is not supported by this browser."
+            );
+        }
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -522,11 +520,13 @@ async function sendMessage() {
             if (done) break;
 
             buffer += decoder.decode(value, { stream: true });
+
             const lines = buffer.split("\n");
             buffer = lines.pop() || "";
 
             for (const line of lines) {
                 if (!line.trim()) continue;
+
                 const event = JSON.parse(line);
 
                 if (event.type === "chunk" && event.content) {
@@ -534,36 +534,56 @@ async function sendMessage() {
                         loading.remove();
                         aiMessage = renderMessage("", "ai");
                     }
+
                     fullReply += event.content;
                     aiMessage.textContent = fullReply;
-                    aiMessage.style.fontSize = settings.fontSize + "px";
+                    aiMessage.style.fontSize =
+                        settings.fontSize + "px";
+
                     chatBox.scrollTop = chatBox.scrollHeight;
+
                 } else if (event.type === "done") {
                     sources = event.sources || [];
+
                 } else if (event.type === "error") {
-                    throw new Error(event.message || "Generation failed.");
+                    throw new Error(
+                        event.message || "Generation failed."
+                    );
                 }
             }
         }
 
         if (buffer.trim()) {
             const event = JSON.parse(buffer);
+
             if (event.type === "chunk" && event.content) {
                 if (!aiMessage) {
                     loading.remove();
                     aiMessage = renderMessage("", "ai");
                 }
+
                 fullReply += event.content;
                 aiMessage.textContent = fullReply;
+
             } else if (event.type === "done") {
                 sources = event.sources || [];
+
             } else if (event.type === "error") {
-                throw new Error(event.message || "Generation failed.");
+                throw new Error(
+                    event.message || "Generation failed."
+                );
             }
         }
 
         loading.remove();
-        if (!aiMessage) aiMessage = renderMessage(fullReply || "No response received.", "ai");
+
+        if (!aiMessage) {
+            aiMessage = renderMessage(
+                fullReply || "No response received.",
+                "ai"
+            );
+        }
+
         renderSources(sources, aiMessage);
 
         conversation.messages.push({
@@ -571,8 +591,12 @@ async function sendMessage() {
             reply: fullReply || "No response received.",
             sources
         });
-        conversation.messages = conversation.messages.slice(-100);
+
+        conversation.messages =
+            conversation.messages.slice(-100);
+
         conversation.updatedAt = Date.now();
+
         saveData();
         renderRecentChats();
 
@@ -581,19 +605,38 @@ async function sendMessage() {
 
         if (error.name === "AbortError") {
             if (fullReply) {
-                if (!aiMessage) aiMessage = renderMessage(fullReply, "ai");
-                aiMessage.textContent = fullReply + "\n\n[Generation stopped]";
-                conversation.messages.push({ text, reply: fullReply, sources: [] });
+                if (!aiMessage) {
+                    aiMessage = renderMessage(fullReply, "ai");
+                }
+
+                aiMessage.textContent =
+                    fullReply + "\n\n[Generation stopped]";
+
+                conversation.messages.push({
+                    text,
+                    reply: fullReply,
+                    sources: []
+                });
+
                 conversation.updatedAt = Date.now();
+
                 saveData();
                 renderRecentChats();
+
             } else {
                 renderMessage("Generation stopped.", "ai");
             }
+
         } else {
-            renderMessage(error.message || "VELORA AI could not connect. Check Ollama and Flask.", "ai");
+            renderMessage(
+                error.message ||
+                "VELORA AI could not connect. Check your connection and backend.",
+                "ai"
+            );
+
             console.error("VELORA Error:", error);
         }
+
     } finally {
         finishSending();
     }
@@ -602,16 +645,16 @@ async function sendMessage() {
 function finishSending() {
     isSending = false;
     activeController = null;
+
     sendBtn.disabled = false;
     sendBtn.textContent = "↑";
     sendBtn.title = "Send message";
+
     input.focus();
     chatBox.scrollTop = chatBox.scrollHeight;
 }
 
-/* ==========================================
-   SETTINGS
-========================================== */
+/* SETTINGS */
 
 function applySettings() {
     document.body.classList.toggle(
@@ -633,7 +676,6 @@ function createSettingsPanel() {
     }
 
     const overlay = document.createElement("div");
-
     overlay.id = "velora-settings-overlay";
 
     overlay.innerHTML = `
@@ -722,7 +764,7 @@ function createSettingsPanel() {
                 <section class="settings-group about-section">
                     <h3>About VELORA AI</h3>
                     <p>Version 1.0</p>
-                    <p>Powered by local AI technology</p>
+                    <p>Powered by Groq AI</p>
                 </section>
 
             </div>
@@ -762,10 +804,17 @@ function createSettingsPanel() {
 function openSettings() {
     createSettingsPanel();
 
-    document.querySelector("#setting-theme").value = settings.theme;
-    document.querySelector("#setting-language").value = settings.language;
-    document.querySelector("#setting-font").value = settings.fontSize;
-    document.querySelector("#setting-style").value = settings.responseStyle;
+    document.querySelector("#setting-theme").value =
+        settings.theme;
+
+    document.querySelector("#setting-language").value =
+        settings.language;
+
+    document.querySelector("#setting-font").value =
+        settings.fontSize;
+
+    document.querySelector("#setting-style").value =
+        settings.responseStyle;
 
     document.querySelector("#setting-history").checked =
         settings.saveHistory;
@@ -833,9 +882,7 @@ function clearAllConversations() {
     closeSettings();
 }
 
-/* ==========================================
-   EVENTS
-========================================== */
+/* EVENTS */
 
 sendBtn.addEventListener("click", sendMessage);
 
@@ -863,9 +910,7 @@ document.addEventListener("keydown", event => {
     }
 });
 
-/* ==========================================
-   INITIALIZATION
-========================================== */
+/* INITIALIZATION */
 
 loadData();
 
