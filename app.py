@@ -2,8 +2,10 @@
 import os
 import json
 import re
+import base64
 import urllib.request
 import urllib.error
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -11,14 +13,29 @@ from flask import Flask, request, jsonify, Response, stream_with_context
 from flask_cors import CORS
 from ddgs import DDGS
 
+
 app = Flask(__name__)
 CORS(app)
+
+
+# API CONFIGURATION
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
+CLOUDFLARE_API_TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+
+CLOUDFLARE_AI_URL = "https://api.cloudflare.com/client/v4/accounts"
+
+VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B"
+IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
+
 TIMEZONE = ZoneInfo("Asia/Kolkata")
+
+
+# SYSTEM PROMPT
 
 SYSTEM_PROMPT = """
 You are VELORA AI, a helpful personal AI assistant.
@@ -40,6 +57,9 @@ CURRENT TIME:
 The current date and time will be provided with each request.
 Use it for questions about today's date, current time and current day.
 """
+
+
+# LANGUAGE DETECTION
 
 HINGLISH_WORDS = {
     "kya", "hai", "kaise", "kyu", "batao", "samjhao",
@@ -63,6 +83,8 @@ def detect_language(text):
     return "English"
 
 
+# TIME
+
 def get_current_time():
     now = datetime.now(TIMEZONE)
 
@@ -72,6 +94,44 @@ def get_current_time():
         f"Timezone: Asia/Kolkata (UTC+05:30)"
     )
 
+
+# CLOUDFLARE AI
+
+def run_cloudflare_model(model, payload):
+
+    if not CLOUDFLARE_ACCOUNT_ID or not CLOUDFLARE_API_TOKEN:
+        raise ValueError("Cloudflare AI is not configured.")
+
+    url = (
+        f"{CLOUDFLARE_AI_URL}/{CLOUDFLARE_ACCOUNT_ID}"
+        f"/ai/run/{model}"
+    )
+
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}"
+        },
+        method="POST"
+    )
+
+    with urllib.request.urlopen(req, timeout=120) as response:
+        result = json.loads(response.read().decode("utf-8"))
+
+    if not result.get("success", False):
+        errors = result.get("errors", [])
+        message = (
+            errors[0].get("message", "Cloudflare AI request failed.")
+            if errors else "Cloudflare AI request failed."
+        )
+        raise ValueError(message)
+
+    return result.get("result", {})
+
+
+# WEB SEARCH
 
 def search_web(query):
     results = []
@@ -138,8 +198,6 @@ def should_search(question):
 def get_search_query(question, history):
     q = question.strip()
 
-    # If the frontend sends only the search button text,
-    # use the previous question from chat history.
     button_only = q.lower() in [
         "search the web",
         "web search",
@@ -183,19 +241,28 @@ def get_search_query(question, history):
     return q
 
 
+# HOME
+
 @app.route("/")
 def home():
     return "VELORA AI is Online!"
 
+
+# HEALTH
 
 @app.route("/health")
 def health():
     return jsonify({
         "status": "online",
         "app": "VELORA AI",
-        "time": get_current_time()
+        "time": get_current_time(),
+        "image_features": "configured" if (
+            CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN
+        ) else "not configured"
     })
 
+
+# CHAT TITLE
 
 @app.route("/generate-title", methods=["POST"])
 def generate_title():
@@ -212,6 +279,8 @@ def generate_title():
         "title": " ".join(title.split()[:6])[:60] or "New chat"
     })
 
+
+# CHAT ENDPOINT
 
 @app.route("/chat", methods=["POST"])
 def chat():
@@ -294,6 +363,7 @@ def chat():
                         f"URL: {item['url']}\n"
                         f"Information: {item['body']}\n\n"
                     )
+
             else:
                 search_context = (
                     "\n\nWeb search was attempted, "
@@ -435,6 +505,121 @@ def chat():
         }
     )
 
+
+# PHOTO UNDERSTANDING
+
+@app.route("/analyze-image", methods=["POST"])
+def analyze_image():
+    data = request.get_json(silent=True) or {}
+
+    image = data.get("image", "")
+    question = str(
+        data.get(
+            "question",
+            "Describe this image and explain its important details."
+        )
+    ).strip()
+
+    if not isinstance(image, str) or not image.startswith("data:image/"):
+        return jsonify({
+            "error": "Please upload a valid image."
+        }), 400
+
+    if len(image) > 7_000_000:
+        return jsonify({
+            "error": "Image is too large. Please upload a smaller image."
+        }), 413
+
+    if not re.match(
+        r"^data:image/(jpeg|png|webp);base64,",
+        image
+    ):
+        return jsonify({
+            "error": "Only JPEG, PNG and WebP images are supported."
+        }), 400
+
+    try:
+        header, encoded = image.split(",", 1)
+        image_bytes = base64.b64decode(encoded, validate=True)
+
+        if len(image_bytes) > 5_000_000:
+            return jsonify({
+                "error": "Image is too large."
+            }), 413
+
+        result = run_cloudflare_model(
+            VISION_MODEL,
+            {
+                "image": list(image_bytes),
+                "prompt": question[:2000]
+            }
+        )
+
+        answer = (
+            result.get("response")
+            or result.get("answer")
+            or "I couldn't understand this image."
+        )
+
+        return jsonify({
+            "success": True,
+            "answer": answer
+        })
+
+    except Exception as error:
+        print("IMAGE ANALYSIS ERROR:", str(error))
+
+        return jsonify({
+            "error": "Image analysis failed. Please try again."
+        }), 502
+
+
+# AI IMAGE GENERATION
+
+@app.route("/generate-image", methods=["POST"])
+def generate_image():
+    data = request.get_json(silent=True) or {}
+
+    prompt = str(data.get("prompt", "")).strip()
+
+    if not prompt:
+        return jsonify({
+            "error": "Please describe the image you want."
+        }), 400
+
+    if len(prompt) > 1500:
+        return jsonify({
+            "error": "Image prompt is too long."
+        }), 400
+
+    try:
+        result = run_cloudflare_model(
+            IMAGE_MODEL,
+            {
+                "prompt": prompt,
+                "num_steps": 4
+            }
+        )
+
+        image_base64 = result.get("image")
+
+        if not image_base64:
+            raise ValueError("No image was returned by the AI model.")
+
+        return jsonify({
+            "success": True,
+            "image": "data:image/jpeg;base64," + image_base64
+        })
+
+    except Exception as error:
+        print("IMAGE GENERATION ERROR:", str(error))
+
+        return jsonify({
+            "error": "Image generation failed. Please try again."
+        }), 502
+
+
+# RUN SERVER
 
 if __name__ == "__main__":
     app.run(
