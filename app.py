@@ -224,7 +224,8 @@ def chat():
             data=json.dumps(payload).encode("utf-8"),
             headers={
                 "Content-Type": "application/json",
-                "Authorization": f"Bearer {GROQ_API_KEY}"
+                "Authorization": f"Bearer {GROQ_API_KEY}",
+                "User-Agent": "VELORA-AI/1.0"
             },
             method="POST"
         )
@@ -271,13 +272,13 @@ def chat():
                 "utf-8", "replace"
             )
 
-            print("GROQ STATUS:", error.code)
-            print("GROQ RESPONSE:", error_body[:2000])
+            print("GROQ HTTP ERROR:", error.code)
+            print("GROQ ERROR DETAILS:", error_body[:2000])
 
             yield json.dumps({
                 "type": "error",
-                "message": "Groq API error. Check backend logs."
-            }, ensure_ascii=False) + "\n"
+                "message": f"Groq API error ({error.code}). Check backend logs."
+            }) + "\n"
 
         except Exception as error:
             print("GROQ ERROR:", str(error))
@@ -285,7 +286,7 @@ def chat():
             yield json.dumps({
                 "type": "error",
                 "message": "VELORA AI could not connect to its AI service."
-            }, ensure_ascii=False) + "\n"
+            }) + "\n"
 
     return Response(
         stream_with_context(generate()),
