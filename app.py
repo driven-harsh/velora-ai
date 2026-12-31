@@ -1,3 +1,4 @@
+
 import os
 import json
 import re
@@ -11,9 +12,9 @@ from ddgs import DDGS
 app = Flask(__name__)
 CORS(app)
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 SYSTEM_PROMPT = """
 You are VELORA AI, a helpful personal AI assistant.
@@ -60,10 +61,6 @@ def search_web(query):
     return results
 
 
-def send_event(event):
-    return json.dumps(event, ensure_ascii=False) + "\n"
-
-
 @app.route("/")
 def home():
     return "VELORA AI is Online!"
@@ -73,15 +70,14 @@ def home():
 def health():
     return jsonify({
         "status": "online",
-        "app": "VELORA AI",
-        "model": MODEL
+        "app": "VELORA AI"
     })
 
 
 @app.route("/generate-title", methods=["POST"])
 def generate_title():
     data = request.get_json(silent=True) or {}
-    question = str(data.get("message", "")).strip()
+    question = data.get("message", "").strip()
 
     if not question:
         return jsonify({"title": "New chat"})
@@ -104,10 +100,14 @@ def chat():
     response_style = data.get("responseStyle", "Balanced")
 
     if not question:
-        return jsonify({"error": "Please enter a question."}), 400
+        return jsonify({
+            "error": "Please enter a question."
+        }), 400
 
     if len(question) > 10000:
-        return jsonify({"error": "Message is too long."}), 413
+        return jsonify({
+            "error": "Message is too long."
+        }), 413
 
     if not GROQ_API_KEY:
         return jsonify({
@@ -183,9 +183,10 @@ def chat():
             print("SEARCH ERROR:", str(error))
             search_context = "\nWeb search unavailable."
 
-    messages = [
-        {"role": "system", "content": system_message}
-    ]
+    messages = [{
+        "role": "system",
+        "content": system_message
+    }]
 
     if isinstance(history, list):
         for item in history[-4:]:
@@ -229,7 +230,10 @@ def chat():
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=120) as upstream:
+            with urllib.request.urlopen(
+                req,
+                timeout=120
+            ) as upstream:
 
                 for raw_line in upstream:
                     line = raw_line.decode("utf-8").strip()
@@ -251,43 +255,37 @@ def chat():
                         ).get("content", "")
 
                         if chunk:
-                            yield send_event({
+                            yield json.dumps({
                                 "type": "chunk",
                                 "content": chunk
-                            })
+                            }, ensure_ascii=False) + "\n"
 
-            yield send_event({
+            yield json.dumps({
                 "type": "done",
                 "sources": sources,
                 "detected_language": detected_language
-            })
+            }, ensure_ascii=False) + "\n"
 
         except urllib.error.HTTPError as error:
             error_body = error.read().decode(
-                "utf-8", errors="replace"
+                "utf-8", "replace"
             )
 
-            print("GROQ HTTP ERROR:", error.code)
-            print("GROQ ERROR DETAILS:", error_body)
+            print("GROQ STATUS:", error.code)
+            print("GROQ RESPONSE:", error_body[:2000])
 
-            yield send_event({
+            yield json.dumps({
                 "type": "error",
-                "message": (
-                    f"Groq API error ({error.code}). "
-                    "Check backend logs for details."
-                )
-            })
+                "message": "Groq API error. Check backend logs."
+            }, ensure_ascii=False) + "\n"
 
         except Exception as error:
-            print("GROQ CONNECTION ERROR:", repr(error))
+            print("GROQ ERROR:", str(error))
 
-            yield send_event({
+            yield json.dumps({
                 "type": "error",
-                "message": (
-                    "VELORA AI could not connect to its AI service. "
-                    "Please try again."
-                )
-            })
+                "message": "VELORA AI could not connect to its AI service."
+            }, ensure_ascii=False) + "\n"
 
     return Response(
         stream_with_context(generate()),
