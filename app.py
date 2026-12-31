@@ -1,4 +1,3 @@
-
 import os
 import json
 import re
@@ -12,9 +11,9 @@ from ddgs import DDGS
 app = Flask(__name__)
 CORS(app)
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 
 SYSTEM_PROMPT = """
 You are VELORA AI, a helpful personal AI assistant.
@@ -61,6 +60,10 @@ def search_web(query):
     return results
 
 
+def send_event(event):
+    return json.dumps(event, ensure_ascii=False) + "\n"
+
+
 @app.route("/")
 def home():
     return "VELORA AI is Online!"
@@ -68,13 +71,17 @@ def home():
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "online", "app": "VELORA AI"})
+    return jsonify({
+        "status": "online",
+        "app": "VELORA AI",
+        "model": MODEL
+    })
 
 
 @app.route("/generate-title", methods=["POST"])
 def generate_title():
     data = request.get_json(silent=True) or {}
-    question = data.get("message", "").strip()
+    question = str(data.get("message", "")).strip()
 
     if not question:
         return jsonify({"title": "New chat"})
@@ -124,20 +131,28 @@ def chat():
 
     system_message = (
         SYSTEM_PROMPT + "\n"
-        + language_instructions.get(selected_language,
-                                    language_instructions["Auto"])
+        + language_instructions.get(
+            selected_language,
+            language_instructions["Auto"]
+        )
         + "\n"
-        + style_instructions.get(response_style,
-                                 style_instructions["Balanced"])
+        + style_instructions.get(
+            response_style,
+            style_instructions["Balanced"]
+        )
     )
 
     search_phrases = [
-        "search the web", "search online",
-        "search internet", "web search", "latest news"
+        "search the web",
+        "search online",
+        "search internet",
+        "web search",
+        "latest news"
     ]
 
     wants_search = any(
-        phrase in question.lower() for phrase in search_phrases
+        phrase in question.lower()
+        for phrase in search_phrases
     )
 
     sources = []
@@ -148,7 +163,9 @@ def chat():
 
         for phrase in search_phrases:
             search_query = re.sub(
-                re.escape(phrase), "", search_query,
+                re.escape(phrase),
+                "",
+                search_query,
                 flags=re.IGNORECASE
             )
 
@@ -163,10 +180,12 @@ def chat():
             )
 
         except Exception as error:
-            print("SEARCH ERROR:", error)
+            print("SEARCH ERROR:", str(error))
             search_context = "\nWeb search unavailable."
 
-    messages = [{"role": "system", "content": system_message}]
+    messages = [
+        {"role": "system", "content": system_message}
+    ]
 
     if isinstance(history, list):
         for item in history[-4:]:
@@ -179,6 +198,7 @@ def chat():
                         "role": "user",
                         "content": str(old_question)[:1000]
                     })
+
                     messages.append({
                         "role": "assistant",
                         "content": str(old_reply)[:1000]
@@ -210,6 +230,7 @@ def chat():
 
         try:
             with urllib.request.urlopen(req, timeout=120) as upstream:
+
                 for raw_line in upstream:
                     line = raw_line.decode("utf-8").strip()
 
@@ -225,29 +246,48 @@ def chat():
                     choices = part.get("choices", [])
 
                     if choices:
-                        chunk = choices[0].get("delta", {}).get(
-                            "content", ""
-                        )
+                        chunk = choices[0].get(
+                            "delta", {}
+                        ).get("content", "")
 
                         if chunk:
-                            yield json.dumps({
+                            yield send_event({
                                 "type": "chunk",
                                 "content": chunk
-                            }, ensure_ascii=False) + "\n"
+                            })
 
-            yield json.dumps({
+            yield send_event({
                 "type": "done",
                 "sources": sources,
                 "detected_language": detected_language
-            }, ensure_ascii=False) + "\n"
+            })
+
+        except urllib.error.HTTPError as error:
+            error_body = error.read().decode(
+                "utf-8", errors="replace"
+            )
+
+            print("GROQ HTTP ERROR:", error.code)
+            print("GROQ ERROR DETAILS:", error_body)
+
+            yield send_event({
+                "type": "error",
+                "message": (
+                    f"Groq API error ({error.code}). "
+                    "Check backend logs for details."
+                )
+            })
 
         except Exception as error:
-            print("GROQ ERROR:", error)
+            print("GROQ CONNECTION ERROR:", repr(error))
 
-            yield json.dumps({
+            yield send_event({
                 "type": "error",
-                "message": "VELORA AI could not connect to its AI service. Please try again."
-            }, ensure_ascii=False) + "\n"
+                "message": (
+                    "VELORA AI could not connect to its AI service. "
+                    "Please try again."
+                )
+            })
 
     return Response(
         stream_with_context(generate()),
