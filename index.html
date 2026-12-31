@@ -96,8 +96,28 @@
 
             <div class="input-section">
 
+                <!-- Image preview -->
+                <div id="image-preview" class="image-preview"></div>
+
                 <div class="input-box">
 
+                    <!-- Upload photo -->
+                    <button
+                        type="button"
+                        id="attach-button"
+                        class="attach-button"
+                        title="Upload a photo"
+                        aria-label="Upload a photo"
+                    >＋</button>
+
+                    <input
+                        type="file"
+                        id="image-upload-input"
+                        accept="image/*"
+                        hidden
+                    >
+
+                    <!-- Message input -->
                     <input
                         type="text"
                         id="chat-input"
@@ -105,10 +125,23 @@
                         autocomplete="off"
                     >
 
+                    <!-- Generate image -->
+                    <button
+                        type="button"
+                        id="image-generate-button"
+                        class="image-generate-button"
+                        title="Generate an image"
+                    >
+                        ✧
+                        <span>Create</span>
+                    </button>
+
+                    <!-- Send message -->
                     <button
                         type="button"
                         class="send-button"
                         id="send-button"
+                        aria-label="Send message"
                     >↑</button>
 
                 </div>
