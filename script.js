@@ -1,3 +1,143 @@
+/* FIREBASE AUTH + FIRESTORE */
+const firebaseConfig = {
+    apiKey: "AIzaSyDjOeexzIJ0-F1CWIfsyF1LBOtVnYg1E3E",
+    authDomain: "velora-ai-3813c.firebaseapp.com",
+    projectId: "velora-ai-3813c",
+    storageBucket: "velora-ai-3813c.firebasestorage.app",
+    messagingSenderId: "620905172674",
+    appId: "1:620905172674:web:7525582ce8f19a68f4755b",
+    measurementId: "G-8K859NE638"
+};
+
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+let currentUser = null;
+let cloudSaveTimer = null;
+let authReady = false;
+
+const googleSignInButton = document.querySelector("#google-signin-button");
+const accountButton = document.querySelector("#account-button");
+const accountMenu = document.querySelector("#account-menu");
+const signOutButton = document.querySelector("#google-signout-button");
+
+function setAvatar(element, photoURL, displayName) {
+    if (!element) return;
+    if (photoURL) {
+        element.src = photoURL;
+        element.hidden = false;
+    } else {
+        element.hidden = true;
+    }
+    const letter = (displayName || "V").trim().charAt(0).toUpperCase() || "V";
+    if (element === document.querySelector("#top-avatar-image")) {
+        document.querySelector("#top-avatar-letter").textContent = letter;
+        document.querySelector("#top-avatar-letter").hidden = !!photoURL;
+    }
+}
+
+function updateAccountUI(user) {
+    const signedIn = !!user;
+    if (googleSignInButton) googleSignInButton.hidden = signedIn;
+    if (accountButton) accountButton.hidden = !signedIn;
+    if (accountMenu) accountMenu.hidden = true;
+
+    const name = user?.displayName || "VELORA User";
+    const email = user?.email || "";
+    const photo = user?.photoURL || "";
+
+    const sidebarName = document.querySelector("#sidebar-name");
+    const sidebarEmail = document.querySelector("#sidebar-email");
+    if (sidebarName) sidebarName.textContent = signedIn ? name : "Guest User";
+    if (sidebarEmail) sidebarEmail.textContent = signedIn ? email : "Not signed in";
+
+    const sidebarAvatar = document.querySelector("#sidebar-avatar");
+    if (sidebarAvatar) {
+        sidebarAvatar.textContent = (name.trim()[0] || "V").toUpperCase();
+        sidebarAvatar.style.backgroundImage = photo ? `url("${photo}")` : "";
+        sidebarAvatar.style.backgroundSize = "cover";
+        sidebarAvatar.style.backgroundPosition = "center";
+    }
+
+    setAvatar(document.querySelector("#top-avatar-image"), photo, name);
+    setAvatar(document.querySelector("#account-menu-avatar"), photo, name);
+
+    const menuName = document.querySelector("#account-menu-name");
+    const menuEmail = document.querySelector("#account-menu-email");
+    if (menuName) menuName.textContent = name;
+    if (menuEmail) menuEmail.textContent = email;
+}
+
+async function signInWithGoogle() {
+    try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await auth.signInWithPopup(provider);
+    } catch (error) {
+        console.error("Google sign-in error:", error);
+        alert(error.code === "auth/unauthorized-domain"
+            ? "This website domain is not authorized in Firebase Authentication."
+            : (error.message || "Google sign-in failed."));
+    }
+}
+
+async function signOutFromGoogle() {
+    try {
+        await auth.signOut();
+        if (accountMenu) accountMenu.hidden = true;
+    } catch (error) {
+        console.error("Sign-out error:", error);
+        alert("Could not sign out. Please try again.");
+    }
+}
+
+function userConversationsRef(uid) {
+    return db.collection("users").doc(uid).collection("conversations");
+}
+
+async function loadCloudConversations(user) {
+    const snapshot = await userConversationsRef(user.uid).orderBy("updatedAt", "desc").get();
+    conversations = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+    const userDoc = await db.collection("users").doc(user.uid).get();
+    activeChatId = userDoc.exists ? (userDoc.data().activeChatId || null) : null;
+    if (!conversations.some(c => c.id === activeChatId)) {
+        activeChatId = conversations[0]?.id || null;
+    }
+    renderConversation();
+    renderRecentChats();
+}
+
+async function syncCloudData() {
+    if (!currentUser || !settings.saveHistory) return;
+    const uid = currentUser.uid;
+    try {
+        const batch = db.batch();
+        const collection = userConversationsRef(uid);
+        conversations.forEach(conversation => {
+            const safeConversation = {
+                title: conversation.title || "New chat",
+                messages: (conversation.messages || []).slice(-100),
+                updatedAt: conversation.updatedAt || Date.now()
+            };
+            batch.set(collection.doc(conversation.id), safeConversation);
+        });
+        batch.set(db.collection("users").doc(uid), {
+            activeChatId: activeChatId || null,
+            updatedAt: Date.now()
+        }, { merge: true });
+        await batch.commit();
+    } catch (error) {
+        console.error("Firestore sync error:", error);
+        console.warn("Chat is still available in this browser; cloud sync failed.");
+    }
+}
+
+function scheduleCloudSave() {
+    if (!currentUser || !settings.saveHistory) return;
+    clearTimeout(cloudSaveTimer);
+    cloudSaveTimer = setTimeout(syncCloudData, 700);
+}
+
 const input = document.querySelector("#chat-input");
 const sendBtn = document.querySelector("#send-button");
 const chatBox = document.querySelector("#chat-messages");
@@ -86,21 +226,20 @@ function loadData() {
 }
 
 function saveData() {
-    if (settings.saveHistory) {
-        localStorage.setItem(
-            CHAT_KEY,
-            JSON.stringify(conversations)
-        );
+    // Account conversations are stored in Firestore, never in shared guest storage.
+    if (currentUser) {
+        scheduleCloudSave();
+        return;
+    }
 
-        localStorage.setItem(
-            ACTIVE_KEY,
-            activeChatId || ""
-        );
+    // Guest history remains local and is never imported into a Google account.
+    if (settings.saveHistory) {
+        localStorage.setItem(CHAT_KEY, JSON.stringify(conversations));
+        localStorage.setItem(ACTIVE_KEY, activeChatId || "");
     } else {
         localStorage.removeItem(CHAT_KEY);
         localStorage.removeItem(ACTIVE_KEY);
     }
-
     localStorage.removeItem("velora-chat");
 }
 
@@ -202,6 +341,11 @@ function deleteConversation(id) {
 
     conversations = conversations.filter(c => c.id !== id);
 
+    if (currentUser) {
+        userConversationsRef(currentUser.uid).doc(id).delete()
+            .catch(error => console.error("Could not delete cloud chat:", error));
+    }
+
     if (activeChatId === id) {
         activeChatId = null;
     }
@@ -278,14 +422,8 @@ function renderRecentChats() {
 
 function clearSelectedImage() {
     selectedImage = null;
-
-    if (imageUploadInput) {
-        imageUploadInput.value = "";
-    }
-
-    if (imagePreview) {
-        imagePreview.innerHTML = "";
-    }
+    if (imageUploadInput) imageUploadInput.value = "";
+    if (imagePreview) imagePreview.innerHTML = "";
 }
 
 function showImagePreview(dataUrl, fileName) {
@@ -308,7 +446,6 @@ function showImagePreview(dataUrl, fileName) {
     remove.textContent = "×";
     remove.title = "Remove image";
     remove.setAttribute("aria-label", "Remove selected image");
-
     remove.addEventListener("click", clearSelectedImage);
 
     wrapper.append(image, details, remove);
@@ -316,11 +453,7 @@ function showImagePreview(dataUrl, fileName) {
 }
 
 function readImageFile(file) {
-    const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp"
-    ];
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
         alert("Please select a JPG, PNG or WebP image.");
@@ -339,19 +472,11 @@ function readImageFile(file) {
             dataUrl: reader.result,
             name: file.name
         };
-
-        showImagePreview(
-            selectedImage.dataUrl,
-            selectedImage.name
-        );
-
+        showImagePreview(selectedImage.dataUrl, selectedImage.name);
         input.focus();
     };
 
-    reader.onerror = () => {
-        alert("Could not read this image. Please try again.");
-    };
-
+    reader.onerror = () => alert("Could not read this image. Please try again.");
     reader.readAsDataURL(file);
 }
 
@@ -371,53 +496,38 @@ function renderImageInChat(dataUrl, altText = "VELORA generated image") {
 
     wrapper.appendChild(image);
     chatBox.appendChild(wrapper);
-
     chatBox.scrollTop = chatBox.scrollHeight;
 }
-
-/* ANALYZE PHOTO */
 
 async function analyzeSelectedImage(question) {
     if (!selectedImage || isSending) return;
 
     const imageData = selectedImage.dataUrl;
     const imageName = selectedImage.name;
+    const prompt = question.trim() || "Describe this image and explain its important details.";
 
-    const prompt = question.trim() ||
-        "Describe this image and explain its important details.";
-
-    if (!getActiveChat()) {
-        createConversation();
-    }
-
+    if (!getActiveChat()) createConversation();
     const conversation = getActiveChat();
     if (!conversation) return;
 
     const isFirstMessage = conversation.messages.length === 0;
-
     isSending = true;
-
     sendBtn.disabled = true;
     imageGenerateButton.disabled = true;
     sendBtn.textContent = "■";
 
     renderMessage(`📷 ${imageName}\n${prompt}`, "user");
-
     clearSelectedImage();
     input.value = "";
 
-    if (isFirstMessage) {
-        generateChatTitle(conversation, prompt);
-    }
+    if (isFirstMessage) generateChatTitle(conversation, prompt);
 
     const loading = showThinkingAnimation();
 
     try {
         const response = await fetch(ANALYZE_IMAGE_URL, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 image: imageData,
                 question: prompt
@@ -425,18 +535,12 @@ async function analyzeSelectedImage(question) {
         });
 
         const result = await response.json();
-
         if (!response.ok) {
-            throw new Error(
-                result.error || "Photo analysis failed."
-            );
+            throw new Error(result.error || "Photo analysis failed.");
         }
 
         loading.remove();
-
-        const answer = result.answer ||
-            "I couldn't understand this image.";
-
+        const answer = result.answer || "I couldn't understand this image.";
         renderMessage(answer, "ai");
 
         conversation.messages.push({
@@ -444,145 +548,87 @@ async function analyzeSelectedImage(question) {
             reply: answer,
             sources: []
         });
-
-        conversation.messages =
-            conversation.messages.slice(-100);
-
+        conversation.messages = conversation.messages.slice(-100);
         conversation.updatedAt = Date.now();
-
         saveData();
         renderRecentChats();
 
     } catch (error) {
         loading.remove();
-
-        renderMessage(
-            error.message ||
-            "Photo analysis failed. Please try again.",
-            "ai"
-        );
-
+        renderMessage(error.message || "Photo analysis failed. Please try again.", "ai");
         console.error("VELORA image analysis error:", error);
-
     } finally {
         isSending = false;
-
         sendBtn.disabled = false;
         imageGenerateButton.disabled = false;
         sendBtn.textContent = "↑";
-
         input.focus();
     }
 }
-
-/* GENERATE IMAGE */
 
 async function generateImage() {
     if (isSending) return;
 
     const prompt = input.value.trim();
-
     if (!prompt) {
-        alert(
-            "Please describe the image you want to create in the message box."
-        );
-
+        alert("Please describe the image you want to create in the message box.");
         input.focus();
         return;
     }
 
-    if (!getActiveChat()) {
-        createConversation();
-    }
-
+    if (!getActiveChat()) createConversation();
     const conversation = getActiveChat();
     if (!conversation) return;
 
     const isFirstMessage = conversation.messages.length === 0;
-
     isSending = true;
-
     sendBtn.disabled = true;
     imageGenerateButton.disabled = true;
     imageGenerateButton.textContent = "Creating...";
 
     renderMessage(`Create an image: ${prompt}`, "user");
-
     input.value = "";
 
-    if (isFirstMessage) {
-        generateChatTitle(conversation, prompt);
-    }
-
+    if (isFirstMessage) generateChatTitle(conversation, prompt);
     const loading = showThinkingAnimation();
 
     try {
         const response = await fetch(GENERATE_IMAGE_URL, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                prompt: prompt
-            })
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt })
         });
 
         const result = await response.json();
-
         if (!response.ok) {
-            throw new Error(
-                result.error || "Image generation failed."
-            );
+            throw new Error(result.error || "Image generation failed.");
         }
-
-        if (!result.image) {
-            throw new Error(
-                "The AI did not return an image."
-            );
-        }
+        if (!result.image) throw new Error("The AI did not return an image.");
 
         loading.remove();
-
-        renderMessage(
-            "Here is the image I generated:",
-            "ai"
-        );
-
+        renderMessage("Here is the image I generated:", "ai");
         renderImageInChat(result.image, prompt);
 
-        // Large image data is not stored in localStorage.
+        // Store a lightweight history entry; don't put large image data in localStorage.
         conversation.messages.push({
             text: `Create an image: ${prompt}`,
             reply: "Image generated. (The image itself is not saved in chat history.)",
             sources: []
         });
-
-        conversation.messages =
-            conversation.messages.slice(-100);
-
+        conversation.messages = conversation.messages.slice(-100);
         conversation.updatedAt = Date.now();
-
         saveData();
         renderRecentChats();
 
     } catch (error) {
         loading.remove();
-
-        renderMessage(
-            error.message ||
-            "Image generation failed. Please try again.",
-            "ai"
-        );
-
+        renderMessage(error.message || "Image generation failed. Please try again.", "ai");
         console.error("VELORA image generation error:", error);
-
     } finally {
         isSending = false;
-
         sendBtn.disabled = false;
         imageGenerateButton.disabled = false;
         imageGenerateButton.innerHTML = "✧ <span>Create</span>";
-
         input.focus();
     }
 }
@@ -614,7 +660,6 @@ function renderSources(sources, message) {
 
     const heading = document.createElement("strong");
     heading.textContent = "Sources:";
-
     container.appendChild(heading);
 
     sources.forEach(source => {
@@ -660,10 +705,7 @@ function renderConversation() {
 
         const aiMessage = renderMessage(message.reply, "ai");
 
-        renderSources(
-            message.sources || [],
-            aiMessage
-        );
+        renderSources(message.sources || [], aiMessage);
     });
 }
 
@@ -714,8 +756,7 @@ function calculate(expression) {
     );
 
     if (percent) {
-        return Number(percent[1]) / 100 *
-            Number(percent[2]);
+        return Number(percent[1]) / 100 * Number(percent[2]);
     }
 
     const root = exp.match(
@@ -753,19 +794,14 @@ async function sendMessage() {
     }
 
     if (isSending) {
-        if (activeController) {
-            activeController.abort();
-        }
+        if (activeController) activeController.abort();
         return;
     }
 
     const text = input.value.trim();
-
     if (!text) return;
 
-    if (!getActiveChat()) {
-        createConversation();
-    }
+    if (!getActiveChat()) createConversation();
 
     const conversation = getActiveChat();
     if (!conversation) return;
@@ -803,7 +839,6 @@ async function sendMessage() {
 
         saveData();
         renderRecentChats();
-
         finishSending();
         return;
     }
@@ -817,18 +852,15 @@ async function sendMessage() {
     try {
         const response = await fetch(API_URL, {
             method: "POST",
-
             headers: {
                 "Content-Type": "application/json"
             },
-
             body: JSON.stringify({
                 message: text,
                 history: conversation.messages.slice(-6),
                 language: settings.language,
                 responseStyle: settings.responseStyle
             }),
-
             signal: activeController.signal
         });
 
@@ -837,12 +869,10 @@ async function sendMessage() {
 
             try {
                 const errorData = await response.json();
-
                 errorMessage =
                     errorData.error ||
                     errorData.reply ||
                     errorMessage;
-
             } catch {}
 
             throw new Error(errorMessage);
@@ -856,18 +886,13 @@ async function sendMessage() {
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
-
         let buffer = "";
 
         while (true) {
             const { value, done } = await reader.read();
-
             if (done) break;
 
-            buffer += decoder.decode(
-                value,
-                { stream: true }
-            );
+            buffer += decoder.decode(value, { stream: true });
 
             const lines = buffer.split("\n");
             buffer = lines.pop() || "";
@@ -877,24 +902,18 @@ async function sendMessage() {
 
                 const event = JSON.parse(line);
 
-                if (
-                    event.type === "chunk" &&
-                    event.content
-                ) {
+                if (event.type === "chunk" && event.content) {
                     if (!aiMessage) {
                         loading.remove();
                         aiMessage = renderMessage("", "ai");
                     }
 
                     fullReply += event.content;
-
                     aiMessage.textContent = fullReply;
-
                     aiMessage.style.fontSize =
                         settings.fontSize + "px";
 
-                    chatBox.scrollTop =
-                        chatBox.scrollHeight;
+                    chatBox.scrollTop = chatBox.scrollHeight;
 
                 } else if (event.type === "done") {
                     sources = event.sources || [];
@@ -910,10 +929,7 @@ async function sendMessage() {
         if (buffer.trim()) {
             const event = JSON.parse(buffer);
 
-            if (
-                event.type === "chunk" &&
-                event.content
-            ) {
+            if (event.type === "chunk" && event.content) {
                 if (!aiMessage) {
                     loading.remove();
                     aiMessage = renderMessage("", "ai");
@@ -963,10 +979,7 @@ async function sendMessage() {
         if (error.name === "AbortError") {
             if (fullReply) {
                 if (!aiMessage) {
-                    aiMessage = renderMessage(
-                        fullReply,
-                        "ai"
-                    );
+                    aiMessage = renderMessage(fullReply, "ai");
                 }
 
                 aiMessage.textContent =
@@ -984,10 +997,7 @@ async function sendMessage() {
                 renderRecentChats();
 
             } else {
-                renderMessage(
-                    "Generation stopped.",
-                    "ai"
-                );
+                renderMessage("Generation stopped.", "ai");
             }
 
         } else {
@@ -1034,9 +1044,7 @@ function applySettings() {
 }
 
 function createSettingsPanel() {
-    if (
-        document.querySelector("#velora-settings-overlay")
-    ) {
+    if (document.querySelector("#velora-settings-overlay")) {
         return;
     }
 
@@ -1109,10 +1117,7 @@ function createSettingsPanel() {
                             <small>Keep conversations in this browser</small>
                         </span>
 
-                        <input
-                            type="checkbox"
-                            id="setting-history"
-                        >
+                        <input type="checkbox" id="setting-history">
                     </label>
 
                     <label class="setting-toggle">
@@ -1121,16 +1126,10 @@ function createSettingsPanel() {
                             <small>Press Enter to send a message</small>
                         </span>
 
-                        <input
-                            type="checkbox"
-                            id="setting-enter"
-                        >
+                        <input type="checkbox" id="setting-enter">
                     </label>
 
-                    <button
-                        id="clear-conversations"
-                        class="danger-button"
-                    >
+                    <button id="clear-conversations" class="danger-button">
                         Clear all conversations
                     </button>
                 </section>
@@ -1144,14 +1143,9 @@ function createSettingsPanel() {
             </div>
 
             <div class="settings-actions">
-                <button id="reset-settings">
-                    Reset defaults
-                </button>
+                <button id="reset-settings">Reset defaults</button>
 
-                <button
-                    id="save-settings"
-                    class="save-settings-btn"
-                >
+                <button id="save-settings" class="save-settings-btn">
                     Save changes
                 </button>
             </div>
@@ -1251,6 +1245,16 @@ function clearAllConversations() {
         return;
     }
 
+    if (currentUser) {
+        userConversationsRef(currentUser.uid).get()
+            .then(snapshot => {
+                const batch = db.batch();
+                snapshot.docs.forEach(doc => batch.delete(doc.ref));
+                return batch.commit();
+            })
+            .catch(error => console.error("Could not clear cloud chats:", error));
+    }
+
     conversations = [];
     activeChatId = null;
 
@@ -1264,25 +1268,15 @@ function clearAllConversations() {
 /* EVENTS */
 
 if (attachButton && imageUploadInput) {
-    attachButton.addEventListener("click", () => {
-        imageUploadInput.click();
-    });
-
+    attachButton.addEventListener("click", () => imageUploadInput.click());
     imageUploadInput.addEventListener("change", event => {
-        const file = event.target.files &&
-            event.target.files[0];
-
-        if (file) {
-            readImageFile(file);
-        }
+        const file = event.target.files && event.target.files[0];
+        if (file) readImageFile(file);
     });
 }
 
 if (imageGenerateButton) {
-    imageGenerateButton.addEventListener(
-        "click",
-        generateImage
-    );
+    imageGenerateButton.addEventListener("click", generateImage);
 }
 
 sendBtn.addEventListener("click", sendMessage);
@@ -1323,4 +1317,47 @@ if (!settings.saveHistory) {
 applySettings();
 renderConversation();
 renderRecentChats();
-saveData();
+
+if (googleSignInButton) googleSignInButton.addEventListener("click", signInWithGoogle);
+if (accountButton) {
+    accountButton.addEventListener("click", () => {
+        if (accountMenu) accountMenu.hidden = !accountMenu.hidden;
+    });
+}
+if (signOutButton) signOutButton.addEventListener("click", signOutFromGoogle);
+
+document.addEventListener("click", event => {
+    if (accountMenu && accountButton &&
+        !accountMenu.contains(event.target) &&
+        !accountButton.contains(event.target)) {
+        accountMenu.hidden = true;
+    }
+});
+
+auth.onAuthStateChanged(async user => {
+    currentUser = user || null;
+    authReady = true;
+    updateAccountUI(currentUser);
+
+    if (currentUser) {
+        try {
+            conversations = [];
+            activeChatId = null;
+            renderConversation();
+            renderRecentChats();
+            await loadCloudConversations(currentUser);
+        } catch (error) {
+            console.error("Could not load account chats:", error);
+            alert("Signed in, but cloud chat history could not load. Check Firestore rules.");
+            conversations = [];
+            activeChatId = null;
+            renderConversation();
+            renderRecentChats();
+        }
+    } else {
+        conversations = [];
+        activeChatId = null;
+        renderConversation();
+        renderRecentChats();
+    }
+});
