@@ -344,9 +344,7 @@ function deleteConversation(id) {
     if (currentUser) {
         userConversationsRef(currentUser.uid).doc(id).delete()
             .catch(error => console.error("Could not delete cloud chat:", error));
-    }
-
-    if (activeChatId === id) {
+    }    if (activeChatId === id) {
         activeChatId = null;
     }
 
@@ -631,15 +629,12 @@ async function generateImage() {
         imageGenerateButton.innerHTML = "✧ <span>Create</span>";
         input.focus();
     }
-}
-
-/* MESSAGES */
+}/* MESSAGES */
 
 function renderMessage(text, type) {
     welcome.style.display = "none";
 
     const message = document.createElement("div");
-
     message.className =
         type === "user" ? "user-message" : "ai-message";
 
@@ -665,10 +660,7 @@ function renderSources(sources, message) {
     sources.forEach(source => {
         try {
             const url = new URL(source.url);
-
-            if (!["http:", "https:"].includes(url.protocol)) {
-                return;
-            }
+            if (!["http:", "https:"].includes(url.protocol)) return;
 
             const link = document.createElement("a");
             link.href = url.href;
@@ -677,7 +669,6 @@ function renderSources(sources, message) {
             link.rel = "noopener noreferrer";
 
             container.appendChild(link);
-
         } catch {
             // Ignore invalid URLs.
         }
@@ -702,9 +693,7 @@ function renderConversation() {
 
     conversation.messages.forEach(message => {
         renderMessage(message.text, "user");
-
         const aiMessage = renderMessage(message.reply, "ai");
-
         renderSources(message.sources || [], aiMessage);
     });
 }
@@ -756,7 +745,8 @@ function calculate(expression) {
     );
 
     if (percent) {
-        return Number(percent[1]) / 100 * Number(percent[2]);
+        return Number(percent[1]) / 100 *
+            Number(percent[2]);
     }
 
     const root = exp.match(
@@ -779,7 +769,6 @@ function calculate(expression) {
         )();
 
         return Number.isFinite(result) ? result : null;
-
     } catch {
         return null;
     }
@@ -826,7 +815,6 @@ async function sendMessage() {
 
     if (mathAnswer !== null) {
         const reply = "Answer: " + mathAnswer;
-
         renderMessage(reply, "ai");
 
         conversation.messages.push({
@@ -836,9 +824,9 @@ async function sendMessage() {
         });
 
         conversation.updatedAt = Date.now();
-
         saveData();
         renderRecentChats();
+
         finishSending();
         return;
     }
@@ -969,7 +957,6 @@ async function sendMessage() {
             conversation.messages.slice(-100);
 
         conversation.updatedAt = Date.now();
-
         saveData();
         renderRecentChats();
 
@@ -992,7 +979,6 @@ async function sendMessage() {
                 });
 
                 conversation.updatedAt = Date.now();
-
                 saveData();
                 renderRecentChats();
 
@@ -1025,9 +1011,7 @@ function finishSending() {
 
     input.focus();
     chatBox.scrollTop = chatBox.scrollHeight;
-}
-
-/* SETTINGS */
+}/* SETTINGS */
 
 function applySettings() {
     document.body.classList.toggle(
@@ -1059,7 +1043,6 @@ function createSettingsPanel() {
                     <h2>Settings</h2>
                     <p>Personalize your VELORA experience</p>
                 </div>
-
                 <button id="close-settings">×</button>
             </div>
 
@@ -1067,9 +1050,7 @@ function createSettingsPanel() {
 
                 <section class="settings-group">
                     <h3>Appearance</h3>
-
                     <label for="setting-theme">Theme</label>
-
                     <select id="setting-theme">
                         <option value="dark">Dark</option>
                         <option value="light">Light</option>
@@ -1079,10 +1060,7 @@ function createSettingsPanel() {
                 <section class="settings-group">
                     <h3>Personalization</h3>
 
-                    <label for="setting-language">
-                        Response language
-                    </label>
-
+                    <label for="setting-language">Response language</label>
                     <select id="setting-language">
                         <option value="Auto">Auto</option>
                         <option value="English">English</option>
@@ -1091,7 +1069,6 @@ function createSettingsPanel() {
                     </select>
 
                     <label for="setting-font">Font size</label>
-
                     <select id="setting-font">
                         <option value="13">Small</option>
                         <option value="15">Medium</option>
@@ -1100,7 +1077,6 @@ function createSettingsPanel() {
                     </select>
 
                     <label for="setting-style">Response style</label>
-
                     <select id="setting-style">
                         <option>Balanced</option>
                         <option>Concise</option>
@@ -1114,9 +1090,8 @@ function createSettingsPanel() {
                     <label class="setting-toggle">
                         <span>
                             Save chat history
-                            <small>Keep conversations in this browser</small>
+                            <small>Keep conversations in your account or browser</small>
                         </span>
-
                         <input type="checkbox" id="setting-history">
                     </label>
 
@@ -1125,7 +1100,6 @@ function createSettingsPanel() {
                             Enter to send
                             <small>Press Enter to send a message</small>
                         </span>
-
                         <input type="checkbox" id="setting-enter">
                     </label>
 
@@ -1144,7 +1118,6 @@ function createSettingsPanel() {
 
             <div class="settings-actions">
                 <button id="reset-settings">Reset defaults</button>
-
                 <button id="save-settings" class="save-settings-btn">
                     Save changes
                 </button>
@@ -1168,32 +1141,19 @@ function createSettingsPanel() {
         .addEventListener("click", clearAllConversations);
 
     overlay.addEventListener("click", event => {
-        if (event.target === overlay) {
-            closeSettings();
-        }
+        if (event.target === overlay) closeSettings();
     });
 }
 
 function openSettings() {
     createSettingsPanel();
 
-    document.querySelector("#setting-theme").value =
-        settings.theme;
-
-    document.querySelector("#setting-language").value =
-        settings.language;
-
-    document.querySelector("#setting-font").value =
-        settings.fontSize;
-
-    document.querySelector("#setting-style").value =
-        settings.responseStyle;
-
-    document.querySelector("#setting-history").checked =
-        settings.saveHistory;
-
-    document.querySelector("#setting-enter").checked =
-        settings.enterToSend;
+    document.querySelector("#setting-theme").value = settings.theme;
+    document.querySelector("#setting-language").value = settings.language;
+    document.querySelector("#setting-font").value = settings.fontSize;
+    document.querySelector("#setting-style").value = settings.responseStyle;
+    document.querySelector("#setting-history").checked = settings.saveHistory;
+    document.querySelector("#setting-enter").checked = settings.enterToSend;
 
     document.querySelector("#velora-settings-overlay")
         .classList.add("open");
@@ -1205,70 +1165,67 @@ function closeSettings() {
 }
 
 function saveSettingsFromPanel() {
-    settings.theme =
-        document.querySelector("#setting-theme").value;
-
-    settings.language =
-        document.querySelector("#setting-language").value;
-
-    settings.fontSize =
-        document.querySelector("#setting-font").value;
-
-    settings.responseStyle =
-        document.querySelector("#setting-style").value;
-
-    settings.saveHistory =
-        document.querySelector("#setting-history").checked;
-
-    settings.enterToSend =
-        document.querySelector("#setting-enter").checked;
+    settings.theme = document.querySelector("#setting-theme").value;
+    settings.language = document.querySelector("#setting-language").value;
+    settings.fontSize = document.querySelector("#setting-font").value;
+    settings.responseStyle = document.querySelector("#setting-style").value;
+    settings.saveHistory = document.querySelector("#setting-history").checked;
+    settings.enterToSend = document.querySelector("#setting-enter").checked;
 
     applySettings();
     saveData();
 
     renderConversation();
     renderRecentChats();
-
     closeSettings();
 }
 
 function resetSettings() {
     settings = { ...defaultSettings };
-
     applySettings();
     saveData();
     openSettings();
 }
 
-function clearAllConversations() {
-    if (!confirm("Delete all saved conversations?")) {
-        return;
+async function clearAllConversations() {
+    if (!confirm("Delete all saved conversations?")) return;
+
+    try {
+        if (currentUser) {
+            const snapshot = await userConversationsRef(currentUser.uid).get();
+            const batch = db.batch();
+
+            snapshot.docs.forEach(doc => batch.delete(doc.ref));
+            batch.set(
+                db.collection("users").doc(currentUser.uid),
+                { activeChatId: null, updatedAt: Date.now() },
+                { merge: true }
+            );
+
+            await batch.commit();
+        }
+
+        conversations = [];
+        activeChatId = null;
+
+        saveData();
+        renderConversation();
+        renderRecentChats();
+        closeSettings();
+
+    } catch (error) {
+        console.error("Clear conversations error:", error);
+        alert("Could not clear conversations. Please try again.");
     }
-
-    if (currentUser) {
-        userConversationsRef(currentUser.uid).get()
-            .then(snapshot => {
-                const batch = db.batch();
-                snapshot.docs.forEach(doc => batch.delete(doc.ref));
-                return batch.commit();
-            })
-            .catch(error => console.error("Could not clear cloud chats:", error));
-    }
-
-    conversations = [];
-    activeChatId = null;
-
-    saveData();
-    renderConversation();
-    renderRecentChats();
-
-    closeSettings();
 }
 
 /* EVENTS */
 
 if (attachButton && imageUploadInput) {
-    attachButton.addEventListener("click", () => imageUploadInput.click());
+    attachButton.addEventListener("click", () => {
+        imageUploadInput.click();
+    });
+
     imageUploadInput.addEventListener("change", event => {
         const file = event.target.files && event.target.files[0];
         if (file) readImageFile(file);
@@ -1299,65 +1256,86 @@ document.querySelector("#new-chat")
 document.querySelector("#settings-button")
     ?.addEventListener("click", openSettings);
 
+if (googleSignInButton) {
+    googleSignInButton.addEventListener("click", signInWithGoogle);
+}
+
+if (accountButton) {
+    accountButton.addEventListener("click", event => {
+        event.stopPropagation();
+        if (accountMenu) {
+            accountMenu.hidden = !accountMenu.hidden;
+        }
+    });
+}
+
+if (signOutButton) {
+    signOutButton.addEventListener("click", signOutFromGoogle);
+}
+
+document.addEventListener("click", event => {
+    if (
+        accountMenu &&
+        !accountMenu.contains(event.target) &&
+        event.target !== accountButton
+    ) {
+        accountMenu.hidden = true;
+    }
+});
+
 document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
         closeSettings();
+        if (accountMenu) accountMenu.hidden = true;
     }
 });
 
 /* INITIALIZATION */
 
-loadData();
-
-if (!settings.saveHistory) {
-    conversations = [];
-    activeChatId = null;
-}
+settings = {
+    ...defaultSettings,
+    ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")
+};
 
 applySettings();
-renderConversation();
-renderRecentChats();
 
-if (googleSignInButton) googleSignInButton.addEventListener("click", signInWithGoogle);
-if (accountButton) {
-    accountButton.addEventListener("click", () => {
-        if (accountMenu) accountMenu.hidden = !accountMenu.hidden;
-    });
-}
-if (signOutButton) signOutButton.addEventListener("click", signOutFromGoogle);
+if (typeof auth !== "undefined") {
+    auth.onAuthStateChanged(async user => {
+        currentUser = user;
+        authReady = true;
 
-document.addEventListener("click", event => {
-    if (accountMenu && accountButton &&
-        !accountMenu.contains(event.target) &&
-        !accountButton.contains(event.target)) {
-        accountMenu.hidden = true;
-    }
-});
+        updateAccountUI(user);
 
-auth.onAuthStateChanged(async user => {
-    currentUser = user || null;
-    authReady = true;
-    updateAccountUI(currentUser);
-
-    if (currentUser) {
-        try {
+        if (user) {
+            // Signed-in users only load their own Firestore conversations.
             conversations = [];
             activeChatId = null;
             renderConversation();
             renderRecentChats();
-            await loadCloudConversations(currentUser);
-        } catch (error) {
-            console.error("Could not load account chats:", error);
-            alert("Signed in, but cloud chat history could not load. Check Firestore rules.");
-            conversations = [];
-            activeChatId = null;
+
+            try {
+                await loadCloudConversations(user);
+            } catch (error) {
+                console.error("Could not load cloud conversations:", error);
+                alert("Could not load your cloud history. Please refresh and try again.");
+            }
+        } else {
+            // Guest history stays separate from Google account history.
+            loadData();
+
+            if (!settings.saveHistory) {
+                conversations = [];
+                activeChatId = null;
+            }
+
+            applySettings();
             renderConversation();
             renderRecentChats();
         }
-    } else {
-        conversations = [];
-        activeChatId = null;
-        renderConversation();
-        renderRecentChats();
-    }
-});
+    });
+} else {
+    console.error("Firebase Authentication is not loaded.");
+    loadData();
+    renderConversation();
+    renderRecentChats();
+}
