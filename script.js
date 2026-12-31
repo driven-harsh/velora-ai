@@ -1,11 +1,20 @@
-
 const input = document.querySelector("#chat-input");
 const sendBtn = document.querySelector("#send-button");
 const chatBox = document.querySelector("#chat-messages");
 const welcome = document.querySelector(".welcome-section");
 const recentContainer = document.querySelector("#recent-chats");
 
-const API_URL = "https://velora-ai-backend-7nj7.onrender.com/chat";
+const API_BASE_URL = "https://velora-ai-backend-7nj7.onrender.com";
+const API_URL = `${API_BASE_URL}/chat`;
+const ANALYZE_IMAGE_URL = `${API_BASE_URL}/analyze-image`;
+const GENERATE_IMAGE_URL = `${API_BASE_URL}/generate-image`;
+
+const attachButton = document.querySelector("#attach-button");
+const imageUploadInput = document.querySelector("#image-upload-input");
+const imagePreview = document.querySelector("#image-preview");
+const imageGenerateButton = document.querySelector("#image-generate-button");
+
+let selectedImage = null;
 
 const CHAT_KEY = "velora-conversations";
 const ACTIVE_KEY = "velora-active-chat";
@@ -265,6 +274,319 @@ function renderRecentChats() {
     });
 }
 
+/* IMAGE FEATURES */
+
+function clearSelectedImage() {
+    selectedImage = null;
+
+    if (imageUploadInput) {
+        imageUploadInput.value = "";
+    }
+
+    if (imagePreview) {
+        imagePreview.innerHTML = "";
+    }
+}
+
+function showImagePreview(dataUrl, fileName) {
+    if (!imagePreview) return;
+
+    imagePreview.innerHTML = "";
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "velora-image-preview-item";
+
+    const image = document.createElement("img");
+    image.src = dataUrl;
+    image.alt = "Selected image preview";
+
+    const details = document.createElement("span");
+    details.textContent = fileName || "Selected image";
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = "Remove image";
+    remove.setAttribute("aria-label", "Remove selected image");
+
+    remove.addEventListener("click", clearSelectedImage);
+
+    wrapper.append(image, details, remove);
+    imagePreview.appendChild(wrapper);
+}
+
+function readImageFile(file) {
+    const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+        alert("Please select a JPG, PNG or WebP image.");
+        return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+        alert("Image must be 5 MB or smaller.");
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+        selectedImage = {
+            dataUrl: reader.result,
+            name: file.name
+        };
+
+        showImagePreview(
+            selectedImage.dataUrl,
+            selectedImage.name
+        );
+
+        input.focus();
+    };
+
+    reader.onerror = () => {
+        alert("Could not read this image. Please try again.");
+    };
+
+    reader.readAsDataURL(file);
+}
+
+function renderImageInChat(dataUrl, altText = "VELORA generated image") {
+    const wrapper = document.createElement("div");
+    wrapper.className = "ai-message velora-generated-image";
+
+    const image = document.createElement("img");
+    image.src = dataUrl;
+    image.alt = altText;
+    image.loading = "lazy";
+    image.style.maxWidth = "100%";
+    image.style.width = "min(100%, 640px)";
+    image.style.height = "auto";
+    image.style.display = "block";
+    image.style.borderRadius = "14px";
+
+    wrapper.appendChild(image);
+    chatBox.appendChild(wrapper);
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+/* ANALYZE PHOTO */
+
+async function analyzeSelectedImage(question) {
+    if (!selectedImage || isSending) return;
+
+    const imageData = selectedImage.dataUrl;
+    const imageName = selectedImage.name;
+
+    const prompt = question.trim() ||
+        "Describe this image and explain its important details.";
+
+    if (!getActiveChat()) {
+        createConversation();
+    }
+
+    const conversation = getActiveChat();
+    if (!conversation) return;
+
+    const isFirstMessage = conversation.messages.length === 0;
+
+    isSending = true;
+
+    sendBtn.disabled = true;
+    imageGenerateButton.disabled = true;
+    sendBtn.textContent = "■";
+
+    renderMessage(`📷 ${imageName}\n${prompt}`, "user");
+
+    clearSelectedImage();
+    input.value = "";
+
+    if (isFirstMessage) {
+        generateChatTitle(conversation, prompt);
+    }
+
+    const loading = showThinkingAnimation();
+
+    try {
+        const response = await fetch(ANALYZE_IMAGE_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                image: imageData,
+                question: prompt
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || "Photo analysis failed."
+            );
+        }
+
+        loading.remove();
+
+        const answer = result.answer ||
+            "I couldn't understand this image.";
+
+        renderMessage(answer, "ai");
+
+        conversation.messages.push({
+            text: `Photo: ${imageName}. ${prompt}`,
+            reply: answer,
+            sources: []
+        });
+
+        conversation.messages =
+            conversation.messages.slice(-100);
+
+        conversation.updatedAt = Date.now();
+
+        saveData();
+        renderRecentChats();
+
+    } catch (error) {
+        loading.remove();
+
+        renderMessage(
+            error.message ||
+            "Photo analysis failed. Please try again.",
+            "ai"
+        );
+
+        console.error("VELORA image analysis error:", error);
+
+    } finally {
+        isSending = false;
+
+        sendBtn.disabled = false;
+        imageGenerateButton.disabled = false;
+        sendBtn.textContent = "↑";
+
+        input.focus();
+    }
+}
+
+/* GENERATE IMAGE */
+
+async function generateImage() {
+    if (isSending) return;
+
+    const prompt = input.value.trim();
+
+    if (!prompt) {
+        alert(
+            "Please describe the image you want to create in the message box."
+        );
+
+        input.focus();
+        return;
+    }
+
+    if (!getActiveChat()) {
+        createConversation();
+    }
+
+    const conversation = getActiveChat();
+    if (!conversation) return;
+
+    const isFirstMessage = conversation.messages.length === 0;
+
+    isSending = true;
+
+    sendBtn.disabled = true;
+    imageGenerateButton.disabled = true;
+    imageGenerateButton.textContent = "Creating...";
+
+    renderMessage(`Create an image: ${prompt}`, "user");
+
+    input.value = "";
+
+    if (isFirstMessage) {
+        generateChatTitle(conversation, prompt);
+    }
+
+    const loading = showThinkingAnimation();
+
+    try {
+        const response = await fetch(GENERATE_IMAGE_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                prompt: prompt
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                result.error || "Image generation failed."
+            );
+        }
+
+        if (!result.image) {
+            throw new Error(
+                "The AI did not return an image."
+            );
+        }
+
+        loading.remove();
+
+        renderMessage(
+            "Here is the image I generated:",
+            "ai"
+        );
+
+        renderImageInChat(result.image, prompt);
+
+        // Large image data is not stored in localStorage.
+        conversation.messages.push({
+            text: `Create an image: ${prompt}`,
+            reply: "Image generated. (The image itself is not saved in chat history.)",
+            sources: []
+        });
+
+        conversation.messages =
+            conversation.messages.slice(-100);
+
+        conversation.updatedAt = Date.now();
+
+        saveData();
+        renderRecentChats();
+
+    } catch (error) {
+        loading.remove();
+
+        renderMessage(
+            error.message ||
+            "Image generation failed. Please try again.",
+            "ai"
+        );
+
+        console.error("VELORA image generation error:", error);
+
+    } finally {
+        isSending = false;
+
+        sendBtn.disabled = false;
+        imageGenerateButton.disabled = false;
+        imageGenerateButton.innerHTML = "✧ <span>Create</span>";
+
+        input.focus();
+    }
+}
+
 /* MESSAGES */
 
 function renderMessage(text, type) {
@@ -292,6 +614,7 @@ function renderSources(sources, message) {
 
     const heading = document.createElement("strong");
     heading.textContent = "Sources:";
+
     container.appendChild(heading);
 
     sources.forEach(source => {
@@ -337,7 +660,10 @@ function renderConversation() {
 
         const aiMessage = renderMessage(message.reply, "ai");
 
-        renderSources(message.sources || [], aiMessage);
+        renderSources(
+            message.sources || [],
+            aiMessage
+        );
     });
 }
 
@@ -388,7 +714,8 @@ function calculate(expression) {
     );
 
     if (percent) {
-        return Number(percent[1]) / 100 * Number(percent[2]);
+        return Number(percent[1]) / 100 *
+            Number(percent[2]);
     }
 
     const root = exp.match(
@@ -420,15 +747,25 @@ function calculate(expression) {
 /* SEND MESSAGE */
 
 async function sendMessage() {
+    if (selectedImage && !isSending) {
+        await analyzeSelectedImage(input.value.trim());
+        return;
+    }
+
     if (isSending) {
-        if (activeController) activeController.abort();
+        if (activeController) {
+            activeController.abort();
+        }
         return;
     }
 
     const text = input.value.trim();
+
     if (!text) return;
 
-    if (!getActiveChat()) createConversation();
+    if (!getActiveChat()) {
+        createConversation();
+    }
 
     const conversation = getActiveChat();
     if (!conversation) return;
@@ -466,6 +803,7 @@ async function sendMessage() {
 
         saveData();
         renderRecentChats();
+
         finishSending();
         return;
     }
@@ -479,15 +817,18 @@ async function sendMessage() {
     try {
         const response = await fetch(API_URL, {
             method: "POST",
+
             headers: {
                 "Content-Type": "application/json"
             },
+
             body: JSON.stringify({
                 message: text,
                 history: conversation.messages.slice(-6),
                 language: settings.language,
                 responseStyle: settings.responseStyle
             }),
+
             signal: activeController.signal
         });
 
@@ -496,10 +837,12 @@ async function sendMessage() {
 
             try {
                 const errorData = await response.json();
+
                 errorMessage =
                     errorData.error ||
                     errorData.reply ||
                     errorMessage;
+
             } catch {}
 
             throw new Error(errorMessage);
@@ -513,13 +856,18 @@ async function sendMessage() {
 
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
+
         let buffer = "";
 
         while (true) {
             const { value, done } = await reader.read();
+
             if (done) break;
 
-            buffer += decoder.decode(value, { stream: true });
+            buffer += decoder.decode(
+                value,
+                { stream: true }
+            );
 
             const lines = buffer.split("\n");
             buffer = lines.pop() || "";
@@ -529,18 +877,24 @@ async function sendMessage() {
 
                 const event = JSON.parse(line);
 
-                if (event.type === "chunk" && event.content) {
+                if (
+                    event.type === "chunk" &&
+                    event.content
+                ) {
                     if (!aiMessage) {
                         loading.remove();
                         aiMessage = renderMessage("", "ai");
                     }
 
                     fullReply += event.content;
+
                     aiMessage.textContent = fullReply;
+
                     aiMessage.style.fontSize =
                         settings.fontSize + "px";
 
-                    chatBox.scrollTop = chatBox.scrollHeight;
+                    chatBox.scrollTop =
+                        chatBox.scrollHeight;
 
                 } else if (event.type === "done") {
                     sources = event.sources || [];
@@ -556,7 +910,10 @@ async function sendMessage() {
         if (buffer.trim()) {
             const event = JSON.parse(buffer);
 
-            if (event.type === "chunk" && event.content) {
+            if (
+                event.type === "chunk" &&
+                event.content
+            ) {
                 if (!aiMessage) {
                     loading.remove();
                     aiMessage = renderMessage("", "ai");
@@ -606,7 +963,10 @@ async function sendMessage() {
         if (error.name === "AbortError") {
             if (fullReply) {
                 if (!aiMessage) {
-                    aiMessage = renderMessage(fullReply, "ai");
+                    aiMessage = renderMessage(
+                        fullReply,
+                        "ai"
+                    );
                 }
 
                 aiMessage.textContent =
@@ -624,7 +984,10 @@ async function sendMessage() {
                 renderRecentChats();
 
             } else {
-                renderMessage("Generation stopped.", "ai");
+                renderMessage(
+                    "Generation stopped.",
+                    "ai"
+                );
             }
 
         } else {
@@ -671,7 +1034,9 @@ function applySettings() {
 }
 
 function createSettingsPanel() {
-    if (document.querySelector("#velora-settings-overlay")) {
+    if (
+        document.querySelector("#velora-settings-overlay")
+    ) {
         return;
     }
 
@@ -744,7 +1109,10 @@ function createSettingsPanel() {
                             <small>Keep conversations in this browser</small>
                         </span>
 
-                        <input type="checkbox" id="setting-history">
+                        <input
+                            type="checkbox"
+                            id="setting-history"
+                        >
                     </label>
 
                     <label class="setting-toggle">
@@ -753,10 +1121,16 @@ function createSettingsPanel() {
                             <small>Press Enter to send a message</small>
                         </span>
 
-                        <input type="checkbox" id="setting-enter">
+                        <input
+                            type="checkbox"
+                            id="setting-enter"
+                        >
                     </label>
 
-                    <button id="clear-conversations" class="danger-button">
+                    <button
+                        id="clear-conversations"
+                        class="danger-button"
+                    >
                         Clear all conversations
                     </button>
                 </section>
@@ -770,9 +1144,14 @@ function createSettingsPanel() {
             </div>
 
             <div class="settings-actions">
-                <button id="reset-settings">Reset defaults</button>
+                <button id="reset-settings">
+                    Reset defaults
+                </button>
 
-                <button id="save-settings" class="save-settings-btn">
+                <button
+                    id="save-settings"
+                    class="save-settings-btn"
+                >
                     Save changes
                 </button>
             </div>
@@ -883,6 +1262,28 @@ function clearAllConversations() {
 }
 
 /* EVENTS */
+
+if (attachButton && imageUploadInput) {
+    attachButton.addEventListener("click", () => {
+        imageUploadInput.click();
+    });
+
+    imageUploadInput.addEventListener("change", event => {
+        const file = event.target.files &&
+            event.target.files[0];
+
+        if (file) {
+            readImageFile(file);
+        }
+    });
+}
+
+if (imageGenerateButton) {
+    imageGenerateButton.addEventListener(
+        "click",
+        generateImage
+    );
+}
 
 sendBtn.addEventListener("click", sendMessage);
 
