@@ -4,6 +4,8 @@ import json
 import re
 import urllib.request
 import urllib.error
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from flask import Flask, request, jsonify, Response, stream_with_context
 from flask_cors import CORS
@@ -16,13 +18,27 @@ GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 
+TIMEZONE = ZoneInfo("Asia/Kolkata")
+
 SYSTEM_PROMPT = """
 You are VELORA AI, a helpful personal AI assistant.
-Answer the actual question directly.
-Give accurate and useful answers.
-Understand conversation history.
-Never invent facts or pretend to search the web.
-Avoid unnecessary introductions.
+
+CORE RULES:
+- Answer the actual question directly.
+- Give accurate, useful and clear answers.
+- Understand the conversation history.
+- Never invent facts, sources, search results or information.
+- Use the provided current date and time when answering time-related questions.
+- You have access to web search results when they are provided in the conversation.
+- When web search results are provided, use them to answer the question.
+- Mention relevant source titles and include their URLs as clickable Markdown links.
+- Clearly distinguish verified information from uncertain information.
+- Never claim that you cannot search the web when search results are provided.
+- Avoid unnecessary introductions.
+
+CURRENT TIME:
+The current date and time will be provided with each request.
+Use it for questions about today's date, current time and current day.
 """
 
 HINGLISH_WORDS = {
@@ -47,8 +63,21 @@ def detect_language(text):
     return "English"
 
 
+def get_current_time():
+    now = datetime.now(TIMEZONE)
+
+    return (
+        f"Date: {now.strftime('%A, %d %B %Y')}\n"
+        f"Time: {now.strftime('%I:%M:%S %p')} IST\n"
+        f"Timezone: Asia/Kolkata (UTC+05:30)"
+    )
+
+
 def search_web(query):
     results = []
+
+    if not query.strip():
+        return results
 
     with DDGS() as ddgs:
         for item in ddgs.text(query, max_results=5):
@@ -61,6 +90,99 @@ def search_web(query):
     return results
 
 
+def should_search(question):
+    q = question.lower().strip()
+
+    explicit_phrases = [
+        "search the web",
+        "search web",
+        "search online",
+        "search internet",
+        "web search",
+        "look it up",
+        "look up",
+        "google this",
+        "find online",
+        "search for",
+        "search about"
+    ]
+
+    current_information = [
+        "latest",
+        "recent news",
+        "today's news",
+        "current news",
+        "breaking news",
+        "currently",
+        "as of today",
+        "latest update",
+        "recent update"
+    ]
+
+    person_queries = [
+        "who is ",
+        "who was ",
+        "tell me about ",
+        "information about ",
+        "biography of ",
+        "profile of "
+    ]
+
+    return (
+        any(p in q for p in explicit_phrases)
+        or any(p in q for p in current_information)
+        or any(p in q for p in person_queries)
+    )
+
+
+def get_search_query(question, history):
+    q = question.strip()
+
+    # If the frontend sends only the search button text,
+    # use the previous question from chat history.
+    button_only = q.lower() in [
+        "search the web",
+        "web search",
+        "search online"
+    ]
+
+    if button_only and isinstance(history, list):
+        for item in reversed(history):
+            if isinstance(item, dict):
+                previous = str(item.get("text", "")).strip()
+
+                if previous and previous.lower() not in [
+                    "search the web",
+                    "web search"
+                ]:
+                    return previous
+
+        return ""
+
+    phrases = [
+        "search the web",
+        "search web",
+        "search online",
+        "search internet",
+        "web search",
+        "look it up",
+        "google this",
+        "find online"
+    ]
+
+    for phrase in phrases:
+        q = re.sub(
+            re.escape(phrase),
+            "",
+            q,
+            flags=re.IGNORECASE
+        )
+
+    q = re.sub(r"\s+", " ", q).strip(" ?:-")
+
+    return q
+
+
 @app.route("/")
 def home():
     return "VELORA AI is Online!"
@@ -70,14 +192,15 @@ def home():
 def health():
     return jsonify({
         "status": "online",
-        "app": "VELORA AI"
+        "app": "VELORA AI",
+        "time": get_current_time()
     })
 
 
 @app.route("/generate-title", methods=["POST"])
 def generate_title():
     data = request.get_json(silent=True) or {}
-    question = data.get("message", "").strip()
+    question = str(data.get("message", "")).strip()
 
     if not question:
         return jsonify({"title": "New chat"})
@@ -129,8 +252,13 @@ def chat():
         "Detailed": "Give detailed explanations with examples when useful."
     }
 
+    current_time = get_current_time()
+
     system_message = (
-        SYSTEM_PROMPT + "\n"
+        SYSTEM_PROMPT
+        + "\n\nCURRENT DATE AND TIME:\n"
+        + current_time
+        + "\n\n"
         + language_instructions.get(
             selected_language,
             language_instructions["Auto"]
@@ -142,46 +270,50 @@ def chat():
         )
     )
 
-    search_phrases = [
-        "search the web",
-        "search online",
-        "search internet",
-        "web search",
-        "latest news"
-    ]
-
-    wants_search = any(
-        phrase in question.lower()
-        for phrase in search_phrases
-    )
+    wants_search = should_search(question)
+    search_query = get_search_query(question, history)
 
     sources = []
     search_context = ""
 
-    if wants_search:
-        search_query = question
-
-        for phrase in search_phrases:
-            search_query = re.sub(
-                re.escape(phrase),
-                "",
-                search_query,
-                flags=re.IGNORECASE
-            )
-
+    if wants_search and search_query:
         try:
-            sources = search_web(search_query.strip())
+            sources = search_web(search_query)
 
-            search_context = "\n\nWEB SEARCH RESULTS:\n" + "\n".join(
-                f"{i}. {item['title']}\n"
-                f"URL: {item['url']}\n"
-                f"Information: {item['body']}"
-                for i, item in enumerate(sources, 1)
-            )
+            if sources:
+                search_context = (
+                    "\n\nWEB SEARCH RESULTS:\n"
+                    "Use these results to answer the user's question. "
+                    "Do not invent additional sources.\n\n"
+                )
+
+                for i, item in enumerate(sources, 1):
+                    search_context += (
+                        f"SOURCE {i}\n"
+                        f"Title: {item['title']}\n"
+                        f"URL: {item['url']}\n"
+                        f"Information: {item['body']}\n\n"
+                    )
+            else:
+                search_context = (
+                    "\n\nWeb search was attempted, "
+                    "but no results were returned. "
+                    "Be transparent about this.\n"
+                )
 
         except Exception as error:
             print("SEARCH ERROR:", str(error))
-            search_context = "\nWeb search unavailable."
+
+            search_context = (
+                "\n\nWeb search could not be completed. "
+                "Do not pretend that you searched successfully.\n"
+            )
+
+    elif wants_search and not search_query:
+        search_context = (
+            "\n\nThe user requested web search but no search query "
+            "could be identified. Ask what they want to search for.\n"
+        )
 
     messages = [{
         "role": "system",
@@ -264,7 +396,8 @@ def chat():
             yield json.dumps({
                 "type": "done",
                 "sources": sources,
-                "detected_language": detected_language
+                "detected_language": detected_language,
+                "current_time": current_time
             }, ensure_ascii=False) + "\n"
 
         except urllib.error.HTTPError as error:
@@ -277,7 +410,10 @@ def chat():
 
             yield json.dumps({
                 "type": "error",
-                "message": f"Groq API error ({error.code}). Check backend logs."
+                "message": (
+                    f"Groq API error ({error.code}). "
+                    "Check backend logs."
+                )
             }) + "\n"
 
         except Exception as error:
@@ -285,7 +421,9 @@ def chat():
 
             yield json.dumps({
                 "type": "error",
-                "message": "VELORA AI could not connect to its AI service."
+                "message": (
+                    "VELORA AI could not connect to its AI service."
+                )
             }) + "\n"
 
     return Response(
