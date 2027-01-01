@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#171717">
+    <meta name="description" content="VELORA AI - Your intelligent AI companion.">
     <title>VELORA AI</title>
     <link rel="stylesheet" href="style.css">
 </head>
@@ -22,7 +23,7 @@
 
         <div class="sidebar-menu">
 
-            <button class="new-chat" id="new-chat">
+            <button class="new-chat" id="new-chat" type="button">
                 <span>＋</span> New Chat
             </button>
 
@@ -42,7 +43,7 @@
 
         <div class="sidebar-bottom">
 
-            <button class="menu-item settings-menu" id="settings-button">
+            <button class="menu-item settings-menu" id="settings-button" type="button">
                 <span>⚙</span> Settings
             </button>
 
@@ -61,6 +62,7 @@
     <main class="main-content">
 
         <header class="topbar">
+
             <div class="page-title">AI Assistant</div>
 
             <div class="topbar-right">
@@ -70,7 +72,6 @@
                     Online
                 </span>
 
-                <!-- Login button: visible when signed out -->
                 <button
                     id="google-signin-button"
                     class="google-signin-button"
@@ -80,7 +81,6 @@
                     Sign in
                 </button>
 
-                <!-- Account button: visible when signed in -->
                 <button
                     id="account-button"
                     class="account-button"
@@ -97,18 +97,24 @@
                 </button>
 
             </div>
+
         </header>
 
-        <!-- Account dropdown -->
         <div id="account-menu" class="account-menu" hidden>
 
             <div class="account-menu-user">
-                <img id="account-menu-avatar" alt="Profile" hidden>
+
+                <img
+                    id="account-menu-avatar"
+                    alt="Profile"
+                    hidden
+                >
 
                 <div>
                     <strong id="account-menu-name">User</strong>
                     <small id="account-menu-email"></small>
                 </div>
+
             </div>
 
             <button id="google-signout-button" type="button">
@@ -120,6 +126,7 @@
         <section class="chat-area">
 
             <div class="welcome-section">
+
                 <div class="welcome-icon">✦</div>
 
                 <p class="welcome-label">
@@ -134,13 +141,17 @@
                     I'm VELORA, your personal AI assistant.
                     What would you like to explore today?
                 </p>
+
             </div>
 
             <div id="chat-messages"></div>
 
             <div class="input-section">
 
-                <div id="image-preview" class="image-preview"></div>
+                <div
+                    id="image-preview"
+                    class="image-preview"
+                ></div>
 
                 <div class="input-box">
 
@@ -155,7 +166,7 @@
                     <input
                         type="file"
                         id="image-upload-input"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         hidden
                     >
 
