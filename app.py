@@ -126,9 +126,17 @@ def run_cloudflare_model(model, payload):
         method="POST"
     )
 
+    try:
     with urllib.request.urlopen(req, timeout=120) as response:
         result = json.loads(response.read().decode("utf-8"))
 
+except urllib.error.HTTPError as error:
+    error_body = error.read().decode("utf-8", "replace")
+    print("CLOUDFLARE HTTP ERROR:", error.code)
+    print("CLOUDFLARE ERROR DETAILS:", error_body[:2000])
+    raise ValueError(
+        f"Cloudflare AI HTTP {error.code}: {error_body[:1000]}"
+    ) from error
     if not result.get("success", False):
         errors = result.get("errors", [])
         message = (
