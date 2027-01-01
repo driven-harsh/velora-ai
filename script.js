@@ -1750,3 +1750,13 @@ renderRecentChats();
 
     console.info("VELORA AI response enhancements initialized.");
 })();
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyDjOeexzIJ0-F1CWIfsyF1LBOtVnYg1E3E",
+  authDomain: "velora-ai-3813c.firebaseapp.com",
+  projectId: "velora-ai-3813c",
+  storageBucket: "velora-ai-3813c.firebasestorage.app",
+  messagingSenderId: "620905172674",
+  appId: "1:620905172674:web:7525582ce8f19a68f4755b",
+  measurementId: "G-8K859NE638"
+};
