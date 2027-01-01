@@ -1760,3 +1760,132 @@ const firebaseConfig = {
   appId: "1:620905172674:web:7525582ce8f19a68f4755b",
   measurementId: "G-8K859NE638"
 };
+/* VELORA AI — GOOGLE SIGN-IN */
+
+const googleAuth = firebase.auth();
+const googleProvider = new firebase.auth.GoogleAuthProvider();
+
+const googleSignInButton =
+    document.getElementById("google-signin-button");
+
+const accountButton =
+    document.getElementById("account-button");
+
+const accountMenu =
+    document.getElementById("account-menu");
+
+const googleSignOutButton =
+    document.getElementById("google-signout-button");
+
+const sidebarName =
+    document.getElementById("sidebar-name");
+
+const sidebarEmail =
+    document.getElementById("sidebar-email");
+
+const sidebarAvatar =
+    document.getElementById("sidebar-avatar");
+
+const topAvatarImage =
+    document.getElementById("top-avatar-image");
+
+const topAvatarLetter =
+    document.getElementById("top-avatar-letter");
+
+const accountMenuName =
+    document.getElementById("account-menu-name");
+
+const accountMenuEmail =
+    document.getElementById("account-menu-email");
+
+const accountMenuAvatar =
+    document.getElementById("account-menu-avatar");
+
+googleProvider.setCustomParameters({
+    prompt: "select_account"
+});
+
+googleSignInButton?.addEventListener("click", async () => {
+    googleSignInButton.disabled = true;
+
+    try {
+        await googleAuth.signInWithPopup(googleProvider);
+    } catch (error) {
+        console.error("Google Sign-In Error:", error);
+        alert("Sign-in failed: " + error.message);
+    } finally {
+        googleSignInButton.disabled = false;
+    }
+});
+
+accountButton?.addEventListener("click", () => {
+    accountMenu.hidden = !accountMenu.hidden;
+});
+
+googleSignOutButton?.addEventListener("click", async () => {
+    try {
+        await googleAuth.signOut();
+        accountMenu.hidden = true;
+    } catch (error) {
+        console.error("Sign-out Error:", error);
+        alert("Sign-out failed. Please try again.");
+    }
+});
+
+googleAuth.onAuthStateChanged(user => {
+    if (user) {
+        const name = user.displayName || "VELORA User";
+        const email = user.email || "";
+        const photo = user.photoURL || "";
+        const initial = name.charAt(0).toUpperCase();
+
+        googleSignInButton.hidden = true;
+        accountButton.hidden = false;
+
+        sidebarName.textContent = name;
+        sidebarEmail.textContent = email;
+        sidebarAvatar.textContent = initial;
+
+        accountMenuName.textContent = name;
+        accountMenuEmail.textContent = email;
+        topAvatarLetter.textContent = initial;
+
+        if (photo) {
+            topAvatarImage.src = photo;
+            topAvatarImage.hidden = false;
+
+            accountMenuAvatar.src = photo;
+            accountMenuAvatar.hidden = false;
+
+            sidebarAvatar.style.backgroundImage =
+                `url("${photo}")`;
+
+            sidebarAvatar.textContent = "";
+        }
+    } else {
+        googleSignInButton.hidden = false;
+        accountButton.hidden = true;
+        accountMenu.hidden = true;
+
+        sidebarName.textContent = "Guest User";
+        sidebarEmail.textContent = "Not signed in";
+        sidebarAvatar.textContent = "V";
+
+        topAvatarImage.hidden = true;
+        accountMenuAvatar.hidden = true;
+        topAvatarLetter.textContent = "V";
+    }
+});
+
+document.addEventListener("click", event => {
+    if (
+        accountMenu &&
+        accountButton &&
+        !accountMenu.contains(event.target) &&
+        !accountButton.contains(event.target)
+    ) {
+        accountMenu.hidden = true;
+    }
+});
+
+console.info("VELORA Google Sign-In connected.");
