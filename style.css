@@ -31,3 +31,76 @@ body.light-theme .markdown-code-header {
         transition-duration: .01ms !important;
     }
 }
+/* VELORA AI response action toolbar */
+.velora-message-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(180, 150, 255, 0.12);
+}
+
+.velora-action-button {
+    appearance: none;
+    border: 1px solid rgba(180, 150, 255, 0.16);
+    border-radius: 9px;
+    padding: 7px 10px;
+    background: rgba(143, 83, 220, 0.08);
+    color: #c8b5f4;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.velora-action-button:hover {
+    background: rgba(143, 83, 220, 0.2);
+    border-color: rgba(180, 150, 255, 0.4);
+    transform: translateY(-1px);
+}
+
+.velora-action-button.is-selected {
+    background: rgba(143, 83, 220, 0.28);
+    border-color: #a879ef;
+    color: #fff;
+}
+
+.ai-message .markdown-table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 14px 0;
+    border: 1px solid rgba(180, 150, 255, 0.18);
+    border-radius: 12px;
+}
+
+.ai-message table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 320px;
+}
+
+.ai-message th,
+.ai-message td {
+    padding: 10px 13px;
+    text-align: left;
+    border-bottom: 1px solid rgba(180, 150, 255, 0.12);
+}
+
+.ai-message th {
+    color: #d9c6ff;
+    background: rgba(143, 83, 220, 0.12);
+}
+
+.ai-message a {
+    color: #b99aff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.ai-message mjx-container {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
