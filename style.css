@@ -1089,3 +1089,195 @@ body.light-theme {
         transition-duration: .01ms !important;
     }
 }
+
+/* ==========================================
+   VELORA AI — MARKDOWN & CODE BLOCKS
+========================================== */
+
+/* Markdown headings */
+.ai-message h1,
+.ai-message h2,
+.ai-message h3,
+.ai-message h4 {
+    color: var(--text);
+    margin: 22px 0 12px;
+    line-height: 1.4;
+}
+
+.ai-message h1 {
+    font-size: 26px;
+}
+
+.ai-message h2 {
+    font-size: 22px;
+}
+
+.ai-message h3 {
+    font-size: 18px;
+}
+
+/* Paragraphs and lists */
+.ai-message p {
+    margin: 10px 0;
+}
+
+.ai-message ul,
+.ai-message ol {
+    padding-left: 25px;
+    margin: 12px 0;
+}
+
+.ai-message li {
+    margin: 6px 0;
+}
+
+.ai-message strong {
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.ai-message em {
+    font-style: italic;
+}
+
+.ai-message hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+}
+
+/* Inline code */
+.ai-message p code,
+.ai-message li code {
+    background: #383344;
+    color: #d8baff;
+    padding: 3px 7px;
+    border-radius: 5px;
+    font-family: Consolas, monospace;
+    font-size: .9em;
+}
+
+/* Main code block */
+.markdown-code-block {
+    width: 100%;
+    max-width: 100%;
+    margin: 18px 0;
+    overflow: hidden;
+    border: 1px solid #414047;
+    border-radius: 13px;
+    background: #15151b;
+    box-shadow: 0 8px 25px #0003;
+}
+
+/* Code header */
+.markdown-code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 15px;
+    background: #24232c;
+    border-bottom: 1px solid #414047;
+}
+
+.markdown-code-header span {
+    color: #c4a8ff;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .7px;
+}
+
+/* Copy button */
+.markdown-copy-code {
+    padding: 6px 12px;
+    border: 1px solid #51456b;
+    border-radius: 7px;
+    background: #302940;
+    color: #e8dcff;
+    font-size: 12px;
+    cursor: pointer;
+    transition: .2s ease;
+}
+
+.markdown-copy-code:hover {
+    background: #51406e;
+    border-color: #a78bfa;
+}
+
+/* Code content */
+.markdown-code-block pre {
+    margin: 0;
+    padding: 18px;
+    overflow-x: auto;
+    white-space: pre;
+    tab-size: 4;
+}
+
+.markdown-code-block pre code {
+    display: block;
+    color: #e5e1ed;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    background: transparent;
+}
+
+/* Code scrollbar */
+.markdown-code-block pre::-webkit-scrollbar {
+    height: 6px;
+}
+
+.markdown-code-block pre::-webkit-scrollbar-thumb {
+    background: #66538e;
+    border-radius: 10px;
+}
+
+/* Tables */
+.markdown-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin: 15px 0;
+}
+
+.markdown-table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.markdown-table-wrap th,
+.markdown-table-wrap td {
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    text-align: left;
+}
+
+.markdown-table-wrap th {
+    background: var(--surface);
+    color: var(--accent);
+}
+
+/* Links */
+.ai-message a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.ai-message a:hover {
+    text-decoration: underline;
+}
+
+/* Light theme */
+body.light-theme .markdown-code-block {
+    background: #202027;
+}
+
+body.light-theme .markdown-code-header {
+    background: #30303a;
+}
+
+body.light-theme .ai-message strong {
+    color: var(--text);
+}
+
