@@ -1760,6 +1760,9 @@ const firebaseConfig = {
   appId: "1:620905172674:web:7525582ce8f19a68f4755b",
   measurementId: "G-8K859NE638"
 };
+if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+}
 /* VELORA AI — GOOGLE SIGN-IN */
 
 const googleAuth = firebase.auth();
