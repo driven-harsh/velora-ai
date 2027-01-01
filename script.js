@@ -1,3 +1,4 @@
+
 const input = document.querySelector("#chat-input");
 const sendBtn = document.querySelector("#send-button");
 const chatBox = document.querySelector("#chat-messages");
@@ -550,7 +551,6 @@ async function generateImage() {
 
         renderImageInChat(result.image, prompt);
 
-        // Large image data is not stored in localStorage.
         conversation.messages.push({
             text: `Create an image: ${prompt}`,
             reply: "Image generated. (The image itself is not saved in chat history.)",
@@ -587,6 +587,296 @@ async function generateImage() {
     }
 }
 
+/* SAFE MARKDOWN RENDERING */
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+}
+
+function safeURL(value) {
+    try {
+        const url = new URL(value, window.location.href);
+
+        if (
+            url.protocol === "http:" ||
+            url.protocol === "https:" ||
+            url.protocol === "mailto:"
+        ) {
+            return url.href;
+        }
+
+    } catch {}
+
+    return null;
+}
+
+function renderInlineMarkdown(text) {
+    let html = escapeHTML(text);
+
+    const codeBlocks = [];
+
+    html = html.replace(/`([^`\n]+)`/g, (_, code) => {
+        const index = codeBlocks.length;
+        codeBlocks.push(`<code>${code}</code>`);
+        return `VELORACODE${index}END`;
+    });
+
+    html = html.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        (_, label, url) => {
+            const safe = safeURL(url);
+
+            return safe
+                ? `<a href="${escapeHTML(safe)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+                : label;
+        }
+    );
+
+    html = html.replace(
+        /\*\*(.+?)\*\*/g,
+        "<strong>$1</strong>"
+    );
+
+    html = html.replace(
+        /__(.+?)__/g,
+        "<strong>$1</strong>"
+    );
+
+    html = html.replace(
+        /(^|[^*])\*([^*\n]+)\*/g,
+        "$1<em>$2</em>"
+    );
+
+    html = html.replace(
+        /~~(.+?)~~/g,
+        "<del>$1</del>"
+    );
+
+    html = html.replace(
+        /(^|[\s(])_(.*?)_([\s).,!?:;]|$)/g,
+        "$1<em>$2</em>$3"
+    );
+
+    html = html.replace(
+        /VELORACODE(\d+)END/g,
+        (_, index) => codeBlocks[Number(index)]
+    );
+
+    return html;
+}
+
+function renderMarkdown(markdown) {
+    const text = String(markdown ?? "").replace(/\r\n/g, "\n");
+    const lines = text.split("\n");
+
+    let html = "";
+    let paragraph = [];
+    let listType = null;
+    let codeLines = [];
+    let inCode = false;
+    let codeLanguage = "";
+    let tableLines = [];
+
+    function flushParagraph() {
+        if (!paragraph.length) return;
+
+        html += `<p>${paragraph.map(renderInlineMarkdown).join("<br>")}</p>`;
+        paragraph = [];
+    }
+
+    function closeList() {
+        if (listType) {
+            html += `</${listType}>`;
+            listType = null;
+        }
+    }
+
+    function flushTable() {
+        if (!tableLines.length) return;
+
+        const rows = tableLines
+            .filter(line => !/^\s*\|?[\s:|-]+\|?\s*$/.test(line))
+            .map(line =>
+                line.trim()
+                    .replace(/^\|/, "")
+                    .replace(/\|$/, "")
+                    .split("|")
+                    .map(cell => cell.trim())
+            );
+
+        if (rows.length) {
+            html += "<div class='markdown-table-wrap'><table>";
+
+            rows.forEach((row, index) => {
+                const tag = index === 0 ? "th" : "td";
+
+                html += "<tr>";
+
+                row.forEach(cell => {
+                    html += `<${tag}>${renderInlineMarkdown(cell)}</${tag}>`;
+                });
+
+                html += "</tr>";
+            });
+
+            html += "</table></div>";
+        }
+
+        tableLines = [];
+    }
+
+    function flushCode() {
+        const language = escapeHTML(codeLanguage || "code");
+        const code = escapeHTML(codeLines.join("\n"));
+
+        html += `
+            <div class="markdown-code-block">
+                <div class="markdown-code-header">
+                    <span>${language}</span>
+                    <button type="button" class="markdown-copy-code">Copy</button>
+                </div>
+                <pre><code>${code}</code></pre>
+            </div>
+        `;
+
+        codeLines = [];
+        codeLanguage = "";
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+
+        if (inCode) {
+            if (/^\s*```/.test(line)) {
+                flushCode();
+                inCode = false;
+            } else {
+                codeLines.push(line);
+            }
+
+            continue;
+        }
+
+        const fence = line.match(/^\s*```([\w+-]*)\s*$/);
+
+        if (fence) {
+            flushParagraph();
+            closeList();
+            flushTable();
+
+            inCode = true;
+            codeLanguage = fence[1] || "code";
+            continue;
+        }
+
+        if (!line.trim()) {
+            flushParagraph();
+            closeList();
+            flushTable();
+            continue;
+        }
+
+        if (line.includes("|") && i + 1 < lines.length &&
+            /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1])) {
+            flushParagraph();
+            closeList();
+
+            tableLines.push(line, lines[++i]);
+
+            while (i + 1 < lines.length && lines[i + 1].includes("|")) {
+                tableLines.push(lines[++i]);
+            }
+
+            flushTable();
+            continue;
+        }
+
+        const heading = line.match(/^(#{1,6})\s+(.+)$/);
+
+        if (heading) {
+            flushParagraph();
+            closeList();
+
+            const level = heading[1].length;
+
+            html += `<h${level}>${renderInlineMarkdown(heading[2])}</h${level}>`;
+            continue;
+        }
+
+        if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+            flushParagraph();
+            closeList();
+            html += "<hr>";
+            continue;
+        }
+
+        const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
+        const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+
+        if (unordered || ordered) {
+            flushParagraph();
+
+            const nextType = unordered ? "ul" : "ol";
+
+            if (listType !== nextType) {
+                closeList();
+                listType = nextType;
+                html += `<${listType}>`;
+            }
+
+            html += `<li>${renderInlineMarkdown((unordered || ordered)[1])}</li>`;
+            continue;
+        }
+
+        closeList();
+        paragraph.push(line);
+    }
+
+    flushParagraph();
+    closeList();
+    flushTable();
+
+    if (inCode) {
+        flushCode();
+    }
+
+    return html;
+}
+
+function attachMarkdownCopyButtons(container) {
+    container.querySelectorAll(".markdown-copy-code").forEach(button => {
+        button.addEventListener("click", async () => {
+            const code = button
+                .closest(".markdown-code-block")
+                ?.querySelector("pre code")
+                ?.textContent || "";
+
+            try {
+                await navigator.clipboard.writeText(code);
+                button.textContent = "Copied!";
+
+                setTimeout(() => {
+                    button.textContent = "Copy";
+                }, 1500);
+
+            } catch {
+                button.textContent = "Copy failed";
+            }
+        });
+    });
+}
+
+function updateAIMessage(message, text) {
+    message.innerHTML = renderMarkdown(text);
+    attachMarkdownCopyButtons(message);
+}
+
 /* MESSAGES */
 
 function renderMessage(text, type) {
@@ -597,7 +887,12 @@ function renderMessage(text, type) {
     message.className =
         type === "user" ? "user-message" : "ai-message";
 
-    message.textContent = text;
+    if (type === "ai") {
+        updateAIMessage(message, text);
+    } else {
+        message.textContent = text;
+    }
+
     message.style.fontSize = settings.fontSize + "px";
 
     chatBox.appendChild(message);
@@ -888,7 +1183,7 @@ async function sendMessage() {
 
                     fullReply += event.content;
 
-                    aiMessage.textContent = fullReply;
+                    updateAIMessage(aiMessage, fullReply);
 
                     aiMessage.style.fontSize =
                         settings.fontSize + "px";
@@ -920,7 +1215,7 @@ async function sendMessage() {
                 }
 
                 fullReply += event.content;
-                aiMessage.textContent = fullReply;
+                updateAIMessage(aiMessage, fullReply);
 
             } else if (event.type === "done") {
                 sources = event.sources || [];
@@ -969,8 +1264,10 @@ async function sendMessage() {
                     );
                 }
 
-                aiMessage.textContent =
-                    fullReply + "\n\n[Generation stopped]";
+                updateAIMessage(
+                    aiMessage,
+                    fullReply + "\n\n[Generation stopped]"
+                );
 
                 conversation.messages.push({
                     text,
@@ -1247,7 +1544,7 @@ function resetSettings() {
 }
 
 function clearAllConversations() {
-    if (!confirm("Delete all saved conversations?")) {
+    if (!confirm("Are you sure you want to delete all conversations?")) {
         return;
     }
 
@@ -1257,70 +1554,46 @@ function clearAllConversations() {
     saveData();
     renderConversation();
     renderRecentChats();
-
-    closeSettings();
 }
 
-/* EVENTS */
+/* EVENT LISTENERS */
 
-if (attachButton && imageUploadInput) {
-    attachButton.addEventListener("click", () => {
-        imageUploadInput.click();
-    });
+document.querySelector("#new-chat")
+    ?.addEventListener("click", createConversation);
 
-    imageUploadInput.addEventListener("change", event => {
-        const file = event.target.files &&
-            event.target.files[0];
+document.querySelector("#settings-button")
+    ?.addEventListener("click", openSettings);
 
-        if (file) {
-            readImageFile(file);
-        }
-    });
-}
+sendBtn?.addEventListener("click", sendMessage);
 
-if (imageGenerateButton) {
-    imageGenerateButton.addEventListener(
-        "click",
-        generateImage
-    );
-}
-
-sendBtn.addEventListener("click", sendMessage);
-
-input.addEventListener("keydown", event => {
+input?.addEventListener("keydown", event => {
     if (
         event.key === "Enter" &&
         !event.shiftKey &&
-        settings.enterToSend &&
-        !isSending
+        settings.enterToSend
     ) {
         event.preventDefault();
         sendMessage();
     }
 });
 
-document.querySelector("#new-chat")
-    .addEventListener("click", createConversation);
+attachButton?.addEventListener("click", () => {
+    imageUploadInput?.click();
+});
 
-document.querySelector("#settings-button")
-    ?.addEventListener("click", openSettings);
+imageUploadInput?.addEventListener("change", event => {
+    const file = event.target.files?.[0];
 
-document.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-        closeSettings();
+    if (file) {
+        readImageFile(file);
     }
 });
+
+imageGenerateButton?.addEventListener("click", generateImage);
 
 /* INITIALIZATION */
 
 loadData();
-
-if (!settings.saveHistory) {
-    conversations = [];
-    activeChatId = null;
-}
-
 applySettings();
 renderConversation();
 renderRecentChats();
-saveData();
