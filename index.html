@@ -2,241 +2,924 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b0a10">
+<meta name="description" content="VELORA AI - Your intelligent AI companion.">
+<title>VELORA AI</title>
 
-    <meta name="theme-color" content="#0b0a10">
-    <meta name="description" content="VELORA AI - Your intelligent AI companion.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
 
-    <title>VELORA AI</title>
+:root{
+--bg:#0b0a10;
+--sidebar:#100e18;
+--surface:#191622;
+--hover:#282037;
+--text:#f5f1ff;
+--muted:#9992aa;
+--accent:#b58aff;
+--border:#30263d;
+}
 
-    <!-- Premium VELORA stylesheet -->
-    <link rel="stylesheet" href="/style.css?v=2">
+body{
+font-family:Inter,"Segoe UI",Arial,sans-serif;
+background:var(--bg);
+color:var(--text);
+height:100vh;
+overflow:hidden;
+}
+
+button,input{font-family:inherit}
+
+.app-container{
+display:flex;
+width:100%;
+height:100vh;
+background:radial-gradient(ellipse at 70% 10%,#32145a25,transparent 40%),var(--bg);
+}
+
+/* SIDEBAR */
+
+.sidebar{
+width:270px;
+min-width:270px;
+height:100vh;
+padding:24px 16px;
+display:flex;
+flex-direction:column;
+background:var(--sidebar);
+border-right:1px solid var(--border);
+}
+
+.brand{
+display:flex;
+align-items:center;
+gap:12px;
+padding:8px 10px 35px;
+font-size:20px;
+font-weight:750;
+letter-spacing:1px;
+}
+
+.brand b{color:var(--accent)}
+
+.brand-icon{
+width:40px;
+height:40px;
+display:grid;
+place-items:center;
+border-radius:13px;
+background:linear-gradient(135deg,#b36bff,#6335c9);
+box-shadow:0 0 25px #9333ea44;
+color:white;
+font-weight:bold;
+}
+
+.sidebar-menu{
+display:flex;
+flex-direction:column;
+gap:9px;
+min-height:0;
+}
+
+.new-chat{
+width:100%;
+padding:14px;
+border:1px solid #7950b2;
+border-radius:12px;
+background:linear-gradient(110deg,#7137c8,#43247c);
+color:white;
+font-size:14px;
+font-weight:650;
+text-align:left;
+cursor:pointer;
+margin-bottom:20px;
+transition:.2s;
+}
+
+.new-chat:hover{
+background:linear-gradient(110deg,#8b4ee8,#58339b);
+transform:translateY(-2px);
+}
+
+.menu-heading{
+padding:12px 10px;
+color:#81758f;
+font-size:10px;
+font-weight:bold;
+letter-spacing:1.7px;
+}
+
+.menu-item{
+padding:12px;
+border:0;
+border-radius:10px;
+background:transparent;
+color:var(--text);
+text-align:left;
+font-size:14px;
+cursor:pointer;
+}
+
+.menu-item:hover,.menu-item.active{
+background:#211a31;
+color:#c8aaff;
+}
+
+.recent-chat{
+display:flex;
+flex-direction:column;
+gap:5px;
+overflow-y:auto;
+max-height:45vh;
+}
+
+.history-item{
+display:flex;
+align-items:center;
+gap:4px;
+padding:4px;
+border-radius:8px;
+}
+
+.history-item:hover,.history-item.selected{
+background:#211a31;
+}
+
+.history-title{
+flex:1;
+min-width:0;
+overflow:hidden;
+white-space:nowrap;
+text-overflow:ellipsis;
+text-align:left;
+border:0;
+background:transparent;
+color:#c9c1d6;
+padding:9px 5px;
+font-size:12px;
+cursor:pointer;
+}
+
+.history-actions{
+display:flex;
+opacity:0;
+}
+
+.history-item:hover .history-actions,
+.history-item.selected .history-actions{opacity:1}
+
+.history-actions button{
+padding:5px;
+border:0;
+background:transparent;
+color:var(--muted);
+cursor:pointer;
+}
+
+.history-empty{
+padding:12px;
+color:var(--muted);
+font-size:12px;
+}
+
+.sidebar-bottom{
+margin-top:auto;
+padding-top:12px;
+border-top:1px solid var(--border);
+}
+
+.profile{
+display:flex;
+align-items:center;
+gap:12px;
+padding:10px;
+}
+
+.profile-avatar,.top-avatar{
+width:36px;
+height:36px;
+display:grid;
+place-items:center;
+border-radius:50%;
+background:#6250a5;
+color:white;
+font-weight:bold;
+}
+
+.profile strong{display:block;font-size:13px}
+.profile small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+
+/* MAIN AREA */
+
+.main-content{
+flex:1;
+min-width:0;
+height:100vh;
+display:flex;
+flex-direction:column;
+}
+
+.topbar{
+height:70px;
+flex-shrink:0;
+display:flex;
+align-items:center;
+justify-content:space-between;
+padding:0 32px;
+background:#0d0b13dd;
+border-bottom:1px solid var(--border);
+}
+
+.page-title{font-size:16px;font-weight:700}
+
+.topbar-right{
+display:flex;
+align-items:center;
+gap:18px;
+}
+
+.online-status{font-size:12px;color:var(--muted)}
+
+.status-dot{
+display:inline-block;
+width:7px;
+height:7px;
+margin-right:6px;
+border-radius:50%;
+background:#4ade80;
+box-shadow:0 0 10px #4ade8088;
+}
+
+.google-signin-button{
+padding:10px 16px;
+border:1px solid #40334f;
+border-radius:10px;
+background:#1b1725;
+color:white;
+cursor:pointer;
+}
+
+.google-signin-button span{color:#a78bfa;font-weight:bold}
+
+.account-button{
+width:39px;
+height:39px;
+border:1px solid var(--accent);
+border-radius:50%;
+background:#251a3b;
+color:white;
+cursor:pointer;
+overflow:hidden;
+}
+
+.account-button img{width:100%;height:100%;object-fit:cover}
+
+.account-menu{
+position:absolute;
+top:75px;
+right:25px;
+z-index:100;
+width:250px;
+padding:15px;
+border:1px solid #3a2d50;
+border-radius:14px;
+background:#171320;
+box-shadow:0 15px 45px #0008;
+}
+
+.account-menu[hidden]{display:none}
+
+.account-menu-user{
+display:flex;
+align-items:center;
+gap:12px;
+margin-bottom:14px;
+}
+
+.account-menu-user small{
+display:block;
+color:var(--muted);
+margin-top:4px;
+}
+
+.account-menu button{
+width:100%;
+padding:10px;
+border:1px solid #382d48;
+border-radius:9px;
+background:#211a2c;
+color:white;
+cursor:pointer;
+}
+
+/* CHAT */
+
+.chat-area{
+flex:1;
+width:100%;
+max-width:1050px;
+min-height:0;
+margin:auto;
+padding:35px 40px 25px;
+display:flex;
+flex-direction:column;
+}
+
+.welcome-section{
+width:100%;
+margin:auto auto 35px;
+padding:20px 10px;
+text-align:center;
+}
+
+.welcome-icon{
+width:68px;
+height:68px;
+display:grid;
+place-items:center;
+margin:0 auto 20px;
+border-radius:22px;
+background:linear-gradient(135deg,#a855f7,#5130a1);
+box-shadow:0 0 30px #9333ea44;
+font-size:32px;
+}
+
+.welcome-label{
+margin-bottom:15px;
+color:#bd9aff;
+font-size:11px;
+font-weight:bold;
+letter-spacing:2.5px;
+}
+
+.welcome-section h1{
+margin-bottom:14px;
+font-size:clamp(27px,4vw,43px);
+letter-spacing:-1px;
+}
+
+.welcome-section h1 span{
+background:linear-gradient(90deg,#c4a5ff,#8b5cf6);
+background-clip:text;
+-webkit-background-clip:text;
+-webkit-text-fill-color:transparent;
+}
+
+.welcome-description{
+color:var(--muted);
+font-size:14px;
+line-height:1.7;
+}
+
+#chat-messages{
+width:100%;
+flex:1;
+min-height:0;
+overflow-y:auto;
+display:flex;
+flex-direction:column;
+gap:22px;
+padding:10px 5px 25px;
+scroll-behavior:smooth;
+}
+
+.user-message{
+align-self:flex-end;
+max-width:75%;
+width:fit-content;
+padding:14px 19px;
+border:1px solid #443052;
+border-radius:19px 19px 5px 19px;
+background:linear-gradient(135deg,#302342,#241c32);
+color:var(--text);
+font-size:15px;
+line-height:1.7;
+overflow-wrap:anywhere;
+}
+
+.ai-message{
+align-self:flex-start;
+max-width:95%;
+width:fit-content;
+padding:10px 4px;
+color:var(--text);
+font-size:15px;
+line-height:1.85;
+overflow-wrap:anywhere;
+}
+
+.ai-message h1,.ai-message h2,.ai-message h3{
+margin:20px 0 12px;
+color:#d7c1ff;
+}
+
+.ai-message p{margin:10px 0}
+.ai-message ul,.ai-message ol{padding-left:25px;margin:12px 0}
+.ai-message li{margin:6px 0}
+.ai-message strong{color:#fff}
+.ai-message a{color:var(--accent)}
+.ai-message hr{border:0;border-top:1px solid var(--border);margin:20px 0}
+
+/* CODE BLOCKS */
+
+.markdown-code-block{
+width:100%;
+max-width:100%;
+margin:18px 0;
+overflow:hidden;
+border:1px solid #414047;
+border-radius:13px;
+background:#15151b;
+}
+
+.markdown-code-header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:11px 15px;
+background:#24232c;
+border-bottom:1px solid #414047;
+}
+
+.markdown-code-header span{
+color:#c4a8ff;
+font-size:12px;
+font-weight:bold;
+text-transform:uppercase;
+}
+
+.markdown-copy-code{
+padding:6px 12px;
+border:1px solid #51456b;
+border-radius:7px;
+background:#302940;
+color:#e8dcff;
+cursor:pointer;
+}
+
+.markdown-code-block pre{
+margin:0;
+padding:18px;
+overflow-x:auto;
+white-space:pre;
+}
+
+.markdown-code-block pre code{
+color:#e5e1ed;
+font-family:Consolas,monospace;
+font-size:13px;
+line-height:1.8;
+}
+
+/* THINKING */
+
+.typing-bubble{
+display:flex;
+flex-direction:column;
+align-items:flex-start;
+gap:13px;
+padding:17px 19px!important;
+border:1px solid var(--border);
+border-radius:17px;
+background:var(--surface);
+}
+
+.thinking-heading{
+display:flex;
+align-items:center;
+gap:10px;
+color:var(--accent);
+font-size:12px;
+font-weight:bold;
+}
+
+.thinking-orb{
+width:27px;
+height:27px;
+display:grid;
+place-items:center;
+border-radius:9px;
+background:linear-gradient(135deg,#a78bfa,#6846b5);
+color:white;
+}
+
+.typing-animation{display:flex;gap:7px}
+
+.typing-animation span{
+width:9px;
+height:9px;
+border-radius:50%;
+background:var(--accent);
+animation:typing 1s infinite ease-in-out;
+}
+
+.typing-animation span:nth-child(2){animation-delay:.15s}
+.typing-animation span:nth-child(3){animation-delay:.3s}
+
+@keyframes typing{
+0%,60%,100%{transform:translateY(0);opacity:.5}
+30%{transform:translateY(-8px);opacity:1}
+}
+
+/* COMPOSER */
+
+.input-section{
+width:100%;
+flex-shrink:0;
+padding-top:15px;
+}
+
+.input-box{
+display:flex;
+align-items:center;
+gap:10px;
+width:100%;
+padding:10px 12px 10px 15px;
+border:1px solid #393047;
+border-radius:19px;
+background:#171421;
+box-shadow:0 8px 35px #0004;
+transition:.2s;
+}
+
+.input-box:focus-within{
+border-color:#9868e7;
+box-shadow:0 0 0 3px #a855f71c;
+}
+
+.input-box input[type="text"]{
+flex:1;
+min-width:0;
+padding:12px 0;
+border:0;
+outline:0;
+background:transparent;
+color:var(--text);
+font-size:15px;
+}
+
+.input-box input::placeholder{color:#827a91}
+
+.attach-button{
+width:40px;
+height:40px;
+flex-shrink:0;
+display:grid;
+place-items:center;
+border:1px solid #40334f;
+border-radius:12px;
+background:#211b2c;
+color:#c7aaff;
+font-size:25px;
+cursor:pointer;
+}
+
+.image-generate-button{
+height:42px;
+flex-shrink:0;
+display:flex;
+align-items:center;
+gap:6px;
+padding:0 13px;
+border:1px solid #a06be8;
+border-radius:12px;
+background:linear-gradient(135deg,#873fce,#5730a3);
+color:white;
+font-weight:bold;
+cursor:pointer;
+}
+
+.send-button{
+width:42px;
+height:42px;
+flex-shrink:0;
+border:0;
+border-radius:12px;
+background:linear-gradient(135deg,#c4a5ff,#9565ed);
+color:#170d27;
+font-size:25px;
+cursor:pointer;
+}
+
+.input-note{
+margin-top:12px;
+color:var(--muted);
+font-size:11px;
+text-align:center;
+}
+
+.image-preview{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+margin-bottom:10px;
+}
+
+.image-preview:empty{display:none}
+
+.velora-image-preview-item{
+display:flex;
+align-items:center;
+gap:12px;
+padding:9px;
+border:1px solid var(--border);
+border-radius:13px;
+background:var(--surface);
+}
+
+.velora-image-preview-item img{
+width:55px;
+height:55px;
+object-fit:cover;
+border-radius:9px;
+}
+
+.velora-image-preview-item button{
+border:0;
+border-radius:50%;
+background:#513333;
+color:white;
+cursor:pointer;
+}
+
+.velora-generated-image img{
+display:block;
+max-width:100%;
+height:auto;
+border-radius:14px;
+border:1px solid var(--border);
+}
+
+/* SETTINGS */
+
+#velora-settings-overlay{
+position:fixed;
+inset:0;
+z-index:9999;
+display:none;
+align-items:center;
+justify-content:center;
+padding:20px;
+background:#0009;
+backdrop-filter:blur(7px);
+}
+
+#velora-settings-overlay.open{display:flex}
+
+.velora-settings-panel{
+width:100%;
+max-width:510px;
+max-height:85vh;
+overflow-y:auto;
+padding:25px;
+border:1px solid #382b4a;
+border-radius:18px;
+background:#15121e;
+color:var(--text);
+box-shadow:0 20px 80px #0005;
+}
+
+.settings-header{
+display:flex;
+justify-content:space-between;
+padding-bottom:20px;
+border-bottom:1px solid var(--border);
+}
+
+.settings-header h2{font-size:23px;margin-bottom:7px}
+.settings-header p,.settings-group small,.about-section p{color:var(--muted);font-size:12px}
+
+#close-settings{
+border:0;
+background:transparent;
+color:var(--text);
+font-size:28px;
+cursor:pointer;
+}
+
+.settings-group{
+padding:20px 0;
+border-bottom:1px solid var(--border);
+}
+
+.settings-group h3{margin-bottom:15px;color:var(--accent);font-size:15px}
+
+.settings-group>label:not(.setting-toggle){
+display:block;
+margin:15px 0 8px;
+font-size:13px;
+}
+
+.settings-group select{
+width:100%;
+padding:11px;
+border:1px solid var(--border);
+border-radius:8px;
+background:var(--surface);
+color:var(--text);
+}
+
+.setting-toggle{
+display:flex;
+justify-content:space-between;
+align-items:center;
+gap:15px;
+margin:18px 0;
+font-size:13px;
+}
+
+.setting-toggle small{display:block;margin-top:5px}
+.setting-toggle input{width:18px;height:18px;accent-color:var(--accent)}
+
+.danger-button{
+width:100%;
+margin-top:15px;
+padding:12px;
+border:1px solid #744040;
+border-radius:8px;
+background:#422727;
+color:#ffaaaa;
+cursor:pointer;
+}
+
+.settings-actions{
+display:flex;
+justify-content:flex-end;
+gap:10px;
+padding-top:20px;
+}
+
+.settings-actions button{
+padding:11px 15px;
+border:1px solid var(--border);
+border-radius:9px;
+background:var(--surface);
+color:var(--text);
+cursor:pointer;
+}
+
+.settings-actions .save-settings-btn{
+background:linear-gradient(135deg,#9b65e9,#7042bf);
+border-color:#a477ed;
+color:white;
+}
+
+/* SCROLLBARS */
+
+*{scrollbar-width:thin;scrollbar-color:#49365e transparent}
+
+/* RESPONSIVE */
+
+@media(max-width:750px){
+.sidebar{width:75px;min-width:75px;padding:15px 8px}
+.brand{justify-content:center;padding:8px 0 25px}
+.brand>span,.menu-heading,.new-chat,.recent-chat,
+.profile strong,.profile small,.settings-menu{display:none}
+.profile{justify-content:center}
+.chat-area{padding:20px 15px}
+.topbar{padding:0 15px}
+.user-message{max-width:90%}
+.history-actions{display:none}
+}
+
+@media(max-width:500px){
+.input-box{gap:6px;padding:7px}
+.attach-button{width:35px;height:38px}
+.image-generate-button{width:40px;padding:0;justify-content:center}
+.image-generate-button span{display:none}
+.send-button{width:38px;height:38px}
+.input-box input[type="text"]{font-size:13px}
+}
+
+@media(max-width:420px){
+.sidebar{display:none}
+.chat-area{padding:15px 12px}
+.velora-settings-panel{padding:18px}
+}
+
+@media(prefers-reduced-motion:reduce){
+*,*::before,*::after{
+animation-duration:.01ms!important;
+transition-duration:.01ms!important;
+}
+}
+</style>
 </head>
 
 <body>
 
 <div class="app-container">
 
-    <!-- SIDEBAR -->
-    <aside class="sidebar">
-
-        <div class="brand">
-            <div class="brand-icon">V</div>
-            <span>VELORA <b>AI</b></span>
-        </div>
-
-        <div class="sidebar-menu">
-
-            <button class="new-chat" id="new-chat" type="button">
-                <span>＋</span> New Chat
-            </button>
-
-            <div class="menu-heading">WORKSPACE</div>
-
-            <div class="menu-item active">
-                <span>✧</span> Chat
-            </div>
-
-            <div class="menu-heading">RECENT CHATS</div>
-
-            <div class="recent-chat" id="recent-chats">
-                <div class="history-empty">No conversations yet</div>
-            </div>
-
-        </div>
-
-        <div class="sidebar-bottom">
-
-            <button
-                class="menu-item settings-menu"
-                id="settings-button"
-                type="button"
-            >
-                <span>⚙</span> Settings
-            </button>
-
-            <div class="profile" id="sidebar-profile">
-
-                <div class="profile-avatar" id="sidebar-avatar">V</div>
-
-                <div>
-                    <strong id="sidebar-name">Guest User</strong>
-                    <small id="sidebar-email">Not signed in</small>
-                </div>
-
-            </div>
-
-        </div>
-
-    </aside>
-
-    <!-- MAIN CONTENT -->
-    <main class="main-content">
-
-        <!-- TOPBAR -->
-        <header class="topbar">
-
-            <div class="page-title">AI Assistant</div>
-
-            <div class="topbar-right">
-
-                <span class="online-status">
-                    <span class="status-dot"></span>
-                    Online
-                </span>
-
-                <button
-                    id="google-signin-button"
-                    class="google-signin-button"
-                    type="button"
-                >
-                    <span>G</span>
-                    Sign in
-                </button>
-
-                <button
-                    id="account-button"
-                    class="account-button"
-                    type="button"
-                    hidden
-                    aria-label="Account menu"
-                >
-                    <img
-                        id="top-avatar-image"
-                        alt="Profile"
-                        hidden
-                    >
-                    <span id="top-avatar-letter">V</span>
-                </button>
-
-            </div>
-
-        </header>
-
-        <!-- ACCOUNT MENU -->
-        <div id="account-menu" class="account-menu" hidden>
-
-            <div class="account-menu-user">
-
-                <img
-                    id="account-menu-avatar"
-                    alt="Profile"
-                    hidden
-                >
-
-                <div>
-                    <strong id="account-menu-name">User</strong>
-                    <small id="account-menu-email"></small>
-                </div>
-
-            </div>
-
-            <button
-                id="google-signout-button"
-                type="button"
-            >
-                Sign out
-            </button>
-
-        </div>
-
-        <!-- CHAT AREA -->
-        <section class="chat-area">
-
-            <!-- WELCOME SCREEN -->
-            <div class="welcome-section">
-
-                <div class="welcome-icon">✦</div>
-
-                <p class="welcome-label">
-                    YOUR INTELLIGENT COMPANION
-                </p>
-
-                <h1>
-                    Hello, <span>Welcome back.</span>
-                </h1>
-
-                <p class="welcome-description">
-                    I'm VELORA, your personal AI assistant.
-                    What would you like to explore today?
-                </p>
-
-            </div>
-
-            <!-- CHAT MESSAGES -->
-            <div id="chat-messages"></div>
-
-            <!-- INPUT AREA -->
-            <div class="input-section">
-
-                <div
-                    id="image-preview"
-                    class="image-preview"
-                ></div>
-
-                <div class="input-box">
-
-                    <button
-                        type="button"
-                        id="attach-button"
-                        class="attach-button"
-                        title="Upload a photo"
-                        aria-label="Upload a photo"
-                    >＋</button>
-
-                    <input
-                        type="file"
-                        id="image-upload-input"
-                        accept="image/jpeg,image/png,image/webp"
-                        hidden
-                    >
-
-                    <input
-                        type="text"
-                        id="chat-input"
-                        placeholder="Ask VELORA anything..."
-                        autocomplete="off"
-                    >
-
-                    <button
-                        type="button"
-                        id="image-generate-button"
-                        class="image-generate-button"
-                        title="Generate an image"
-                    >
-                        ✧
-                        <span>Create</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        class="send-button"
-                        id="send-button"
-                        aria-label="Send message"
-                    >↑</button>
-
-                </div>
-
-                <p class="input-note">
-                    VELORA AI can make mistakes.
-                    Verify important information.
-                </p>
-
-            </div>
-
-        </section>
-
-    </main>
-
+<aside class="sidebar">
+<div class="brand">
+<div class="brand-icon">V</div>
+<span>VELORA <b>AI</b></span>
 </div>
 
-<!-- FIREBASE SDK -->
+<div class="sidebar-menu">
+<button class="new-chat" id="new-chat" type="button">
+<span>＋</span> New Chat
+</button>
+
+<div class="menu-heading">WORKSPACE</div>
+<div class="menu-item active"><span>✧</span> Chat</div>
+
+<div class="menu-heading">RECENT CHATS</div>
+<div class="recent-chat" id="recent-chats">
+<div class="history-empty">No conversations yet</div>
+</div>
+</div>
+
+<div class="sidebar-bottom">
+<button class="menu-item settings-menu" id="settings-button" type="button">
+<span>⚙</span> Settings
+</button>
+
+<div class="profile" id="sidebar-profile">
+<div class="profile-avatar" id="sidebar-avatar">V</div>
+<div>
+<strong id="sidebar-name">Guest User</strong>
+<small id="sidebar-email">Not signed in</small>
+</div>
+</div>
+</div>
+</aside>
+
+<main class="main-content">
+
+<header class="topbar">
+<div class="page-title">AI Assistant</div>
+
+<div class="topbar-right">
+<span class="online-status">
+<span class="status-dot"></span> Online
+</span>
+
+<button id="google-signin-button" class="google-signin-button" type="button">
+<span>G</span> Sign in
+</button>
+
+<button id="account-button" class="account-button" type="button" hidden aria-label="Account menu">
+<img id="top-avatar-image" alt="Profile" hidden>
+<span id="top-avatar-letter">V</span>
+</button>
+</div>
+</header>
+
+<div id="account-menu" class="account-menu" hidden>
+<div class="account-menu-user">
+<img id="account-menu-avatar" alt="Profile" hidden>
+<div>
+<strong id="account-menu-name">User</strong>
+<small id="account-menu-email"></small>
+</div>
+</div>
+<button id="google-signout-button" type="button">Sign out</button>
+</div>
+
+<section class="chat-area">
+
+<div class="welcome-section">
+<div class="welcome-icon">✦</div>
+<p class="welcome-label">YOUR INTELLIGENT COMPANION</p>
+<h1>Hello, <span>Welcome back.</span></h1>
+<p class="welcome-description">
+I'm VELORA, your personal AI assistant.
+What would you like to explore today?
+</p>
+</div>
+
+<div id="chat-messages"></div>
+
+<div class="input-section">
+<div id="image-preview" class="image-preview"></div>
+
+<div class="input-box">
+<button type="button" id="attach-button" class="attach-button" title="Upload a photo" aria-label="Upload a photo">＋</button>
+
+<input type="file" id="image-upload-input" accept="image/jpeg,image/png,image/webp" hidden>
+
+<input type="text" id="chat-input" placeholder="Ask VELORA anything..." autocomplete="off">
+
+<button type="button" id="image-generate-button" class="image-generate-button" title="Generate an image">
+✧ <span>Create</span>
+</button>
+
+<button type="button" class="send-button" id="send-button" aria-label="Send message">↑</button>
+</div>
+
+<p class="input-note">VELORA AI can make mistakes. Verify important information.</p>
+</div>
+
+</section>
+</main>
+</div>
+
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-
-<!-- VELORA APPLICATION -->
-<script src="/script.js?v=2"></script>
+<script src="/script.js?v=3"></script>
 
 </body>
 </html>
