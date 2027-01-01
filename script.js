@@ -617,8 +617,18 @@ function safeURL(value) {
 }
 
 function renderInlineMarkdown(text) {
-    let html = escapeHTML(text);
+    const mathBlocks = [];
 
+let html = String(text ?? "").replace(
+    /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\])/g,
+    (match) => {
+        const index = mathBlocks.length;
+        mathBlocks.push(match);
+        return `VELORAMATH${index}END`;
+    }
+);
+
+html = escapeHTML(html);
     const codeBlocks = [];
 
     html = html.replace(/`([^`\n]+)`/g, (_, code) => {
@@ -667,7 +677,10 @@ function renderInlineMarkdown(text) {
         /VELORACODE(\d+)END/g,
         (_, index) => codeBlocks[Number(index)]
     );
-
+html = html.replace(
+    /VELORAMATH(\d+)END/g,
+    (_, index) => mathBlocks[Number(index)]
+);
     return html;
 }
 
@@ -1607,14 +1620,50 @@ renderRecentChats();
     "use strict";
 
     // Render mathematical equations when MathJax is available.
-    function typesetMath(element) {
-        if (window.MathJax?.typesetPromise && element) {
-            window.MathJax.typesetPromise([element]).catch(error => {
-                console.warn("Math rendering error:", error);
-            });
-        }
+    const mathTimers = new WeakMap();
+
+function typesetMath(element) {
+    if (!element) return;
+
+    const previousTimer = mathTimers.get(element);
+
+    if (previousTimer) {
+        clearTimeout(previousTimer);
     }
 
+    const timer = setTimeout(async () => {
+        try {
+            // Wait until MathJax library is ready
+            let attempts = 0;
+
+            while (
+                !window.MathJax?.typesetPromise &&
+                attempts < 50
+            ) {
+                await new Promise(resolve =>
+                    setTimeout(resolve, 100)
+                );
+                attempts++;
+            }
+
+            if (!window.MathJax?.typesetPromise) {
+                console.warn("MathJax is not available.");
+                return;
+            }
+
+            await window.MathJax.startup.promise;
+
+            window.MathJax.typesetClear?.([element]);
+
+            await window.MathJax.typesetPromise([element]);
+
+        } catch (error) {
+            console.warn("Math rendering error:", error);
+        }
+    }, 300);
+
+    mathTimers.set(element, timer);
+}
     // Add response action buttons.
     function addResponseActions(message, responseText) {
         if (!message || message.querySelector(".velora-message-actions")) {
