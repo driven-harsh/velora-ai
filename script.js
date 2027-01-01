@@ -1597,3 +1597,156 @@ loadData();
 applySettings();
 renderConversation();
 renderRecentChats();
+
+/* ============================================
+   VELORA AI — RESPONSE ENHANCEMENTS
+   Copy, Like, Dislike, Read Aloud, MathJax
+============================================ */
+
+(function initVeloraEnhancements() {
+    "use strict";
+
+    // Render mathematical equations when MathJax is available.
+    function typesetMath(element) {
+        if (window.MathJax?.typesetPromise && element) {
+            window.MathJax.typesetPromise([element]).catch(error => {
+                console.warn("Math rendering error:", error);
+            });
+        }
+    }
+
+    // Add response action buttons.
+    function addResponseActions(message, responseText) {
+        if (!message || message.querySelector(".velora-message-actions")) {
+            return;
+        }
+
+        const toolbar = document.createElement("div");
+        toolbar.className = "velora-message-actions";
+
+        const actions = [
+            { label: "Copy", title: "Copy response" },
+            { label: "Like", title: "Like response" },
+            { label: "Dislike", title: "Dislike response" },
+            { label: "Read aloud", title: "Read response aloud" }
+        ];
+
+        actions.forEach(action => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "velora-action-button";
+            button.textContent = action.label;
+            button.title = action.title;
+
+            button.addEventListener("click", async () => {
+                if (action.label === "Copy") {
+                    try {
+                        await navigator.clipboard.writeText(responseText);
+                        button.textContent = "Copied!";
+                        setTimeout(() => {
+                            button.textContent = "Copy";
+                        }, 1500);
+                    } catch {
+                        button.textContent = "Copy failed";
+                    }
+                }
+
+                if (action.label === "Like") {
+                    toolbar.querySelectorAll(".velora-action-button")
+                        .forEach(item => {
+                            if (item.textContent === "Like" ||
+                                item.textContent === "Dislike") {
+                                item.classList.remove("is-selected");
+                            }
+                        });
+
+                    button.classList.toggle("is-selected");
+                }
+
+                if (action.label === "Dislike") {
+                    toolbar.querySelectorAll(".velora-action-button")
+                        .forEach(item => {
+                            if (item.textContent === "Like" ||
+                                item.textContent === "Dislike") {
+                                item.classList.remove("is-selected");
+                            }
+                        });
+
+                    button.classList.toggle("is-selected");
+                }
+
+                if (action.label === "Read aloud") {
+                    if (!("speechSynthesis" in window)) {
+                        button.textContent = "Not supported";
+                        return;
+                    }
+
+                    if (speechSynthesis.speaking) {
+                        speechSynthesis.cancel();
+                        button.textContent = "Read aloud";
+                        return;
+                    }
+
+                    const utterance = new SpeechSynthesisUtterance(responseText);
+                    utterance.rate = 1;
+                    utterance.pitch = 1;
+
+                    utterance.onend = () => {
+                        button.textContent = "Read aloud";
+                    };
+
+                    utterance.onerror = () => {
+                        button.textContent = "Read aloud";
+                    };
+
+                    button.textContent = "Stop reading";
+                    speechSynthesis.speak(utterance);
+                }
+            });
+
+            toolbar.appendChild(button);
+        });
+
+        message.appendChild(toolbar);
+    }
+
+    // Enhance existing AI message renderer without replacing it.
+    const originalRenderMessage = window.renderMessage;
+
+    if (typeof originalRenderMessage === "function") {
+        window.renderMessage = function(text, type) {
+            const message = originalRenderMessage.apply(this, arguments);
+
+            if (type === "ai" && message) {
+                addResponseActions(message, String(text ?? ""));
+                typesetMath(message);
+            }
+
+            return message;
+        };
+    }
+
+    // Enhance streamed AI updates.
+    const originalUpdateAIMessage = window.updateAIMessage;
+
+    if (typeof originalUpdateAIMessage === "function") {
+        window.updateAIMessage = function(message, text) {
+            originalUpdateAIMessage.apply(this, arguments);
+
+            if (message) {
+                const toolbar = message.querySelector(
+                    ".velora-message-actions"
+                );
+
+                if (toolbar) {
+                    toolbar.remove();
+                }
+
+                addResponseActions(message, String(text ?? ""));
+                typesetMath(message);
+            }
+        };
+    }
+
+    console.info("VELORA AI response enhancements initialized.");
+})();
