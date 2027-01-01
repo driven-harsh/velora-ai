@@ -104,3 +104,37 @@ body.light-theme .markdown-code-header {
     overflow-x: auto;
     overflow-y: hidden;
 }
+/* VELORA AI — Premium Response Actions */
+
+.velora-message-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+    margin-top: 16px;
+}
+
+.velora-action-button {
+    background: #171321;
+    color: #c9b8ed;
+    border: 1px solid #393047;
+    border-radius: 9px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.velora-action-button:hover {
+    background: #39205d;
+    border-color: #9b5de5;
+    color: #ffffff;
+    transform: translateY(-2px);
+}
+
+.velora-action-button.is-selected {
+    background: #7136b9;
+    color: white;
+    border-color: #a66bea;
+}
